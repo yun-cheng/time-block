@@ -132,7 +132,9 @@ internal fun Modifier.rowPadding(): Modifier = padding(horizontal = 16.dp)
 
 /** Small gray words under a title or a section. */
 @Composable
-internal fun Caption(text: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+internal fun Caption(
+    text: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+) {
     Text(text, modifier, color = color, style = MaterialTheme.typography.bodySmall)
 }
 

@@ -233,7 +233,9 @@ internal fun ColorPicker(color: RGB, close: () -> Unit, choose: (RGB) -> Unit) {
 }
 
 @Composable
-private fun ColorSlider(title: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
+private fun ColorSlider(
+    title: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit,
+) {
     Column {
         Caption(title)
         Slider(value, onChange, Modifier.semantics { contentDescription = title }, valueRange = range)

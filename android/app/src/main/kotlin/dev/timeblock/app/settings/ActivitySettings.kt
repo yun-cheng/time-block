@@ -119,14 +119,15 @@ internal fun ActivitySettings(model: DayModel) {
                     val members = all.filter { it.group?.id == group.id }
                     val isExpanded = expanded == group.id
                     // Opening it closes the one open before, which may pull it up out of sight.
-                    GroupRow(
-                        group, members.size, isExpanded, Modifier.scrolledIntoView(isExpanded),
-                        open = { open(group.id) },
-                        edit = { editingGroup = if (editingGroup == group.id) null else group.id })
-                    if (editingGroup == group.id) {
-                        GroupEditor(
-                            model, group, canRemove = !group.isBuiltIn && members.isEmpty(),
-                            done = { editingGroup = null })
+                    Column(Modifier.scrolledIntoView(isExpanded)) {
+                        GroupRow(
+                            group, members.size, isExpanded, open = { open(group.id) },
+                            edit = { editingGroup = if (editingGroup == group.id) null else group.id })
+                        if (editingGroup == group.id) {
+                            GroupEditor(
+                                model, group, canRemove = !group.isBuiltIn && members.isEmpty(),
+                                done = { editingGroup = null })
+                        }
                     }
                     if (isExpanded) {
                         for (category in members) row(category, true)
@@ -153,10 +154,8 @@ internal fun ActivitySettings(model: DayModel) {
 
 /** A group's color, name and size, which open it to show its activities, and a button for its editor. */
 @Composable
-private fun GroupRow(
-    group: CategoryGroup, count: Int, isExpanded: Boolean, modifier: Modifier, open: () -> Unit, edit: () -> Unit,
-) {
-    Row(modifier.padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun GroupRow(group: CategoryGroup, count: Int, isExpanded: Boolean, open: () -> Unit, edit: () -> Unit) {
+    Row(Modifier.padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Disclosure(count, isExpanded, Modifier.weight(1f), open) {
             Box(
                 Modifier
@@ -337,7 +336,9 @@ private fun ActivityEditor(model: DayModel, category: BlockCategory, done: () ->
                     .clickable(role = Role.Button) { picksIcon = true }
                     .semantics { contentDescription = "Choose Icon" },
             ) {
-                Icon(symbolIcon(category.symbol), null, tint = category.color.toColor(), modifier = Modifier.size(22.dp))
+                Icon(
+                    symbolIcon(category.symbol), null, tint = category.color.toColor(),
+                    modifier = Modifier.size(22.dp))
             }
             NameField(
                 category.name, "Name", BlockCategories.defaults.firstOrNull { it.id == category.id }?.name,

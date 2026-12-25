@@ -100,7 +100,10 @@ private fun TemplateRow(
                 tint = category?.color?.toColor() ?: MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp))
             Column {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     Text(name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge)
                     if (template.notifies) {
                         Icon(
