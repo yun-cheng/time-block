@@ -1,0 +1,170 @@
+package dev.timeblock.wear
+
+import android.app.RemoteInput
+import android.content.ActivityNotFoundException
+import android.util.Log
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.wear.compose.material3.PickerGroup
+import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.rememberPickerState
+import androidx.wear.input.RemoteInputIntentHelper
+import dev.timeblock.core.CountdownLength
+import dev.timeblock.core.Schedule
+import dev.timeblock.shared.MoodTheme
+import kotlin.math.abs
+
+private const val TEXT_KEY = "text"
+
+/** Asks for some words with the watch's own input, by voice or keyboard, and gives [onText] what was said. */
+@Composable
+fun rememberTextInput(label: String, onText: (String) -> Unit): () -> Unit {
+    val give by rememberUpdatedState(onText)
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val text = result.data?.let(RemoteInput::getResultsFromIntent)?.getCharSequence(TEXT_KEY)
+        if (text != null) give(text.toString().trim())
+    }
+    return {
+        val intent = RemoteInputIntentHelper.createActionRemoteInputIntent()
+        RemoteInputIntentHelper.putRemoteInputsExtra(
+            intent, listOf(RemoteInput.Builder(TEXT_KEY).setLabel(label).build()))
+        try {
+            launcher.launch(intent)
+        } catch (error: ActivityNotFoundException) {
+            Log.e("TimeBlock", "This watch has no text input", error)
+        }
+    }
+}
+
+/** One wheel of numbers. */
+class Wheel(val name: String, val values: List<Int>, val text: (Int) -> String = { "%02d".format(it) }) {
+    /** Where the number nearest [value] is. */
+    fun index(value: Int): Int = values.indices.minByOrNull { abs(values[it] - value) } ?: 0
+}
+
+/** Two wheels side by side, the one tapped turned by the crown, and a button that takes what they're on. */
+@Composable
+private fun WheelPage(
+    title: String, first: Wheel, second: Wheel, start: Pair<Int, Int>, theme: MoodTheme, done: (Int, Int) -> Unit,
+) {
+    val wheels = listOf(first, second)
+    val states = listOf(
+        rememberPickerState(first.values.size, first.index(start.first), first.values.size > 3),
+        rememberPickerState(second.values.size, second.index(start.second), second.values.size > 3))
+    var turned by remember { mutableIntStateOf(0) }
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(top = 18.dp, bottom = 8.dp),
+    ) {
+        Text(title, color = theme.secondaryText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        PickerGroup(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            selectedPickerState = states[turned], autoCenter = false,
+        ) {
+            wheels.forEachIndexed { position, wheel ->
+                PickerGroupItem(
+                    states[position], selected = turned == position, onSelected = { turned = position },
+                    modifier = Modifier.size(76.dp, 120.dp),
+                    contentDescription = { "${wheel.name}, ${wheel.text(wheel.values[states[position].selectedOptionIndex])}" },
+                ) { index, isTurned ->
+                    Text(
+                        wheel.text(wheel.values[index]), fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                        color = if (isTurned) theme.text else theme.secondaryText)
+                }
+            }
+        }
+        RoundButton(Icons.Rounded.Check, "Done", theme, fill = 0.28f) {
+            done(first.values[states[0].selectedOptionIndex], second.values[states[1].selectedOptionIndex])
+        }
+    }
+}
+
+/** A clock time, which opens wheels to set it a block at a time. */
+@Composable
+fun TimeRow(name: String, minute: Int, theme: MoodTheme, set: (Int) -> Unit) {
+    var isOpen by remember { mutableStateOf(false) }
+    RowButton(name, theme, value = Schedule.clockText(minute)) { isOpen = true }
+    Page(isOpen, theme, { isOpen = false }) {
+        WheelPage(
+            name, Wheel("Hours", (0..23).toList()), Wheel("Minutes", (0..55 step Schedule.BLOCK_MINUTES).toList()),
+            minute / 60 to minute % 60, theme,
+        ) { hours, minutes ->
+            isOpen = false
+            set(hours * 60 + minutes)
+        }
+    }
+}
+
+/** A length of time in [range], which opens wheels to set it, by [step] minutes. [none] names no time at all. */
+@Composable
+fun LengthRow(
+    name: String, minutes: Int, range: IntRange, theme: MoodTheme, none: String? = null, isEnabled: Boolean = true,
+    step: Int = Schedule.BLOCK_MINUTES, set: (Int) -> Unit,
+) {
+    var isOpen by remember { mutableStateOf(false) }
+    val text = if (minutes == 0 && none != null) none else CountdownLength.text(minutes)
+    RowButton(name, theme, caption = text, isEnabled = isEnabled) { isOpen = true }
+    Page(isOpen, theme, { isOpen = false }) {
+        WheelPage(
+            name, Wheel("Hours", (0..range.last / 60).toList()) { "${it}h" },
+            Wheel("Minutes", (0..59 step step).toList()) { "${it}m" }, minutes / 60 to minutes % 60, theme,
+        ) { hours, rest ->
+            isOpen = false
+            set((hours * 60 + rest).coerceIn(range))
+        }
+    }
+}
+
+/** What's picked out of a few [options], which opens a list of them. */
+@Composable
+fun <T> ChoiceRow(name: String, picked: T, options: List<Pair<String, T>>, theme: MoodTheme, choose: (T) -> Unit) {
+    var isOpen by remember { mutableStateOf(false) }
+    RowButton(name, theme, caption = options.firstOrNull { it.second == picked }?.first ?: "$picked") { isOpen = true }
+    Page(isOpen, theme, { isOpen = false }) {
+        PageList {
+            item { Heading(name, theme) }
+            for ((text, option) in options) {
+                item {
+                    RowButton(text, theme, isPicked = option == picked) {
+                        isOpen = false
+                        choose(option)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Something on or off, which a tap turns over. */
+@Composable
+fun SwitchRow(
+    name: String, isOn: Boolean, theme: MoodTheme, isEnabled: Boolean = true, caption: String? = null,
+    set: (Boolean) -> Unit,
+) = RowButton(
+    name, theme, value = if (isOn) "On" else "Off", caption = caption, isPicked = isOn, isEnabled = isEnabled,
+) { set(!isOn) }

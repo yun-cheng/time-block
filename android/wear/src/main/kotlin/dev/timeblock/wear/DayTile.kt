@@ -42,6 +42,12 @@ internal fun counterText(snapshot: DaySnapshot): String =
 internal fun counterDescription(snapshot: DaySnapshot): String =
     "${abs(snapshot.status.blocksLeft)} ${MoodCopy.caption(snapshot.mood)}"
 
+/** What's on now by name: an activity, nothing logged, or past bedtime, that it's time to sleep. */
+internal fun nowText(snapshot: DaySnapshot): String = when {
+    snapshot.currentCell?.isOvertime == true -> "Go to sleep"
+    else -> snapshot.currentCategory?.name ?: "Unlogged"
+}
+
 /** The day beside the watch face: the counter and what's on now, in a ring of the day used so far. */
 class DayTile : TileService() {
     override fun onTileRequest(
@@ -81,10 +87,11 @@ class DayTile : TileService() {
         val awake = maxOf(1, status.schedule.awakeBlocks)
         val used = 360f * (status.blocksUsed.toFloat() / awake).coerceIn(0f, 1f)
         val category = snapshot.currentCategory
-        val (now, color) = when {
-            snapshot.currentCell?.isOvertime == true -> "Go to sleep" to theme.accent
-            category != null -> category.name to theme.color(category)
-            else -> "Unlogged" to theme.secondaryText
+        val now = nowText(snapshot)
+        val color = when {
+            snapshot.currentCell?.isOvertime == true -> theme.accent
+            category != null -> theme.color(category)
+            else -> theme.secondaryText
         }
         val open = ModifiersBuilders.Clickable.Builder()
             .setId("open")
