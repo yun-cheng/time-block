@@ -147,8 +147,13 @@ public struct BlockGridView: View {
 
     public var body: some View {
         AnimationClock(isOn: animatesBlocks) { time in
-            Canvas { context, size in draw(in: &context, size: size, time: time, drawsRing: !pulsesRingApart) }
+            Canvas { context, size in
+                let size = CGSize(width: size.width, height: size.height - dripRoom)
+                draw(in: &context, size: size, time: time, drawsRing: !pulsesRingApart)
+            }
         }
+            // The last row's drips run on under the grid.
+            .padding(.bottom, -dripRoom)
             .frame(
                 width: blockSize.map {
                     Self.contentWidth(of: snapshot, blockSize: $0, showsHourLabels: showsHourLabels) + 2 * margin
@@ -281,6 +286,8 @@ public struct BlockGridView: View {
     /// Room around a fixed-size grid for what reaches past the blocks, like the current block's ring.
     private var margin: CGFloat { blockSize.map { $0 * Self.marginRatio } ?? 0 }
     private static let marginRatio: CGFloat = 0.4
+    /// Room under a fixed-size grid for the last row's drips, deep past bedtime.
+    private var dripRoom: CGFloat { snapshot.mood >= .dread ? (blockSize ?? 0) * 2.4 : 0 }
 
     func layout(size: CGSize) -> GridLayout {
         GridLayout(
