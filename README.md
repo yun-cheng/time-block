@@ -3,7 +3,8 @@
 A day planner you look at rather than read: your waking day as five‑minute blocks (192 of them from 07:00 to
 23:00), so you can *see* time passing, log what each block went to, and get pushed to bed on time. After bedtime the
 counter goes negative and the whole screen slowly turns into a horror show. It runs on the Mac (a window, the menu bar
-and a desktop widget) and on iPhone and iPad (the app and a Home Screen widget); an Android app is under way.
+and a desktop widget), on iPhone, iPad and Apple Watch, and on Android phones, tablets and watches, with widgets on
+each. Every device keeps its own days for now: they don't sync yet.
 
 ![Afternoon: 92 of 192 blocks left, in the small, medium and large widgets and the app](docs/images/afternoon.jpg)
 ![Three and a half hours past bedtime: −43, stolen from tomorrow](docs/images/nightmare.jpg)
@@ -97,11 +98,17 @@ See [PLAN.md](PLAN.md) for the full design, decisions and milestones.
 
 Built: Mac app window, as wide as the day, with settings in a side panel that widens it (the gear in the day's top
 corner, or ⌘,), menu bar extra, notifications, and a WidgetKit widget in three sizes. Logs are saved one file per day.
-The app and widget run on iPhone and iPad too: the day fills the screen, its blocks smaller where it's narrow.
-Logging, editing, timers and settings have been tried in the iPhone simulator. An Android app is under way: its core,
-TimeBlockKit in Kotlin, passes the same tests and reads and writes the same JSON; the app itself is next.
-There's an Apple Watch app with complications too, with days and settings of its own until devices sync. It builds, but
-hasn't been run on a watch or in the watch simulator yet.
+The same day, editing, timers and settings are on each device, laid out for its size:
+
+| Device | What there is | How far it's been tried |
+|---|---|---|
+| Mac | the window, menu bar and widget | in use |
+| iPhone, iPad | the app and widget; settings in a sheet, or beside the day on an iPad | in the simulator |
+| Android phone, tablet | the app and widget; settings in a sheet, or beside the day in a wide window | the app in the emulator, phone and tablet sizes; the widget only drawn in tests |
+| Apple Watch | the day, logging, timers, times and notifications; complications | built, and drawn on the Mac; not run on a watch |
+| Wear OS | the same; a tile and a complication | built, and drawn in tests; not run on a watch |
+
+Routines, activities, notes and sleep shifts are left to the larger devices.
 Next up is a nudge for unlogged time; see the milestones in PLAN.md.
 
 ### Logging
@@ -192,8 +199,11 @@ TimeBlockWatch/            watch app sources, built with the TimeBlockWatch sche
 TimeBlockWatchWidget/      its complications
 TimeBlockWidgetShared/     the timeline behind the widget and the complications
 Config/                    entitlements, widget Info.plist
-android/                   Gradle project for the Android app
+android/                   Gradle project for the Android apps
   core/                    TimeBlockKit in Kotlin, with the same tests
+  shared/                  the model, what's saved, alarms, colors and grid layout, for all of them
+  app/                     phone and tablet app in Compose, and the widget
+  wear/                    Wear OS app, its tile and complication
 fixtures/                  the JSON both cores read: swift/ as the Apple apps write it, kotlin/ as Android does
 ```
 
@@ -250,6 +260,16 @@ In the settings, a row can hold more than one control, as an editor does. An iOS
 buttons and pickers whatever was tapped, so the form makes its buttons borderless, which take only their own taps, and
 a picker sharing a row is a `RowPicker`, a menu on iOS. Keep to both when adding to a row.
 
+### Apple Watch
+
+The watch app has a scheme of its own, `TimeBlockWatch`, and isn't embedded in the iPhone app, so building that doesn't
+need the watchOS platform. Pick a watch as the run destination in Xcode, or build it for the simulator, which needs
+watchOS from Xcode ▸ Settings ▸ Components:
+
+```bash
+xcodebuild -project TimeBlock.xcodeproj -scheme TimeBlockWatch -derivedDataPath .build/xcode -destination 'generic/platform=watchOS Simulator' build
+```
+
 ### Android
 
 Needs a JDK 17 or later; Android Studio's own will do. Run the Kotlin core's tests:
@@ -265,9 +285,8 @@ Build the app and run it on an emulator or a phone with USB debugging on. Write 
 cd android && JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradlew :app:installDebug
 ```
 
-Or open `android/` in Android Studio and run `app`. The day is today's, from 07:00 to 23:00 for now, as settings
-aren't saved yet: tap a block for the run it's in, tap it again quickly for that block alone, or drag across blocks,
-then pick an activity, or Clear. Days are saved in the app's own storage, under `files/TimeBlock/Days`.
+Or open `android/` in Android Studio and run `app`, or `wear` on a watch. Days, settings and timers are saved in the
+app's own storage, under `files/TimeBlock`, as the JSON the Apple apps write.
 
 Both cores' tests read `fixtures/`. After changing what's saved, write each core's fixtures again and check the other
 still reads them: `WRITE_FIXTURES=1 swift test --package-path TimeBlockPackage`, and `./gradlew :core:test

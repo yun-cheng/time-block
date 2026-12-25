@@ -70,8 +70,10 @@ for the views to port nearly one for one.
 ```
 android/                   Gradle project
 ├── core                   TimeBlockKit in Kotlin: models, block math, routines, sleep shift, reminders
-├── app                    Compose app: the day, editing, timers, settings
-└── widget                 Glance widget, the grid drawn as a bitmap
+├── shared                 the model (`AppModel` in Kotlin), what's saved, alarms, theme and grid layout
+├── app                    Compose app for phones and tablets: the day, editing, timers, settings; and the widget,
+│                          the grid drawn as a bitmap
+└── wear                   Wear OS app, its tile and complication
 fixtures/                  saved JSON both cores read: swift/ as the Apple apps write it, kotlin/ as Android does
 ```
 
@@ -84,18 +86,14 @@ fixtures/                  saved JSON both cores read: swift/ as the Apple apps 
 - Constraints:
   1. Widgets can't draw freely, so the grid is drawn into a bitmap. They refresh every 30 minutes at most on their
      own; updates set for block boundaries keep the count current, at some cost in battery.
-  2. Notifications at exact times (routines, bedtime, countdowns) need the alarms permission from Android 12 on,
-     asked for when one is first turned on.
+  2. Notifications at exact times (routines, bedtime, countdowns) need the alarms permission from Android 12 on:
+     `USE_EXACT_ALARM`, which a timer app has without asking. The other one is off by default from Android 14, and
+     reminders came up to an hour late.
   3. A timer is only its start time, so nothing has to run while it goes; an ongoing notification showing it is
      an extra.
   4. No menu bar and no window kept on top: an ongoing notification with the counter stands in.
-- Order: the Kotlin core and `fixtures/` (done), then the day and editing (started: today's grid, selecting by tap,
-  double tap or drag, logging and clearing from the starred activities, saved per day), then timers and
-  notifications, then the widget. Left of the day: other days, settings saved and edited (the day is 07:00 to 23:00
-  until then), stacked activities drawn as cards and their editing tools (add, resize, move, notes), search beyond
-  the starred, the floating label, icons for the SF Symbol names, the horror effects past bedtime, and the Body
-  track. Sync comes after (§4, Sync): its records are a layer beside `DayLog`, the same in either language, so the
-  port doesn't wait on them.
+- Done: the core, the day and editing, timers and notifications, settings, the widget and the watch. Sync comes after
+  (§4, Sync): its records are a layer beside `DayLog`, the same in either language, so the port didn't wait on them.
 
 ---
 
@@ -462,8 +460,8 @@ matters more. Either way the Watch gets its days through the iPhone.
 | M5 | **Sleep‑shift plan** | stepped bedtime schedule drives the grid | ✅ done (Settings ▸ Sleep Shift); jet lag later |
 | M6 | **Calendar import** | events show as pre‑logged blocks | |
 | M7 | **Interactive widget buttons + Mac activity hints** | 1‑tap log from the widget; grey blocks show "Away / Coding / Call" suggestions | |
-| M8 | **iPhone + Apple Watch** | watch app, complications, Smart Stack, location and motion data | 🟡 the app and widget run on iPhone and iPad, tried in the iPhone simulator; the watch app and complications build, to be tried on a watch; location and motion left |
-| M9 | **Android** (§2) | the Android app logs a day as the iPhone app does, with its widget and notifications; `fixtures/` pass in Swift and Kotlin | 🟡 the Kotlin core done, passing the Swift tests and both apps' fixtures; the app shows today's grid and logs ranges from a palette, saved per day; other days, settings, timers, notifications and the widget left |
+| M8 | **iPhone + Apple Watch** | watch app, complications, Smart Stack, location and motion data | 🟡 the app and widget run on iPhone and iPad, tried in the simulator; the watch app and complications built but not run on a watch, nor embedded in the iPhone app; Smart Stack, location and motion left |
+| M9 | **Android** (§2) | the Android app logs a day as the iPhone app does, with its widget and notifications; `fixtures/` pass in Swift and Kotlin | 🟡 the app logs a day as the iPhone's does, on phones and tablets, with timers, settings, routines and exact alarms, tried in the emulator; the widget and the Wear OS app, tile and complication built and tested but not run on a device |
 | M10 | **Sync** (§4) | Mac, iPhone, iPad, Watch and Android show the same days, settings and timers; edits made offline on two devices merge block by block | |
 
 ---
