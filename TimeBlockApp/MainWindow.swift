@@ -140,7 +140,8 @@ extension MainWindow {
 
     /// The offer to undo the last change, at the bottom of the day.
     @ViewBuilder private var undoToast: some View {
-        if showsUndoToast {
+        // Changing the schedule or a routine drops what could be undone, and there's nothing to offer then.
+        if showsUndoToast, undoTitles != UndoTitles() {
             UndoToast(
                 undo: undoTitles.undo, redo: undoTitles.redo, wasUndo: model.lastChange?.kind == .undone,
                 perform: { $0 ? redo() : undo() }
