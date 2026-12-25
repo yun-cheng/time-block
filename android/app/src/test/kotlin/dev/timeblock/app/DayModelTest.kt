@@ -3,6 +3,7 @@ package dev.timeblock.app
 import android.app.AlarmManager
 import dev.timeblock.core.AppSettings
 import dev.timeblock.core.DayID
+import dev.timeblock.core.DayLog
 import dev.timeblock.core.LiveTimer
 import dev.timeblock.core.Schedule
 import dev.timeblock.core.SleepShift
@@ -277,6 +278,23 @@ class DayModelTest {
         assertTrue(model.isShowingToday)
         assertEquals((10..13).toList(), model.blocks("work"))
         assertEquals(lunchRange.toList(), model.blocks("lunch"))
+    }
+
+    @Test
+    fun theDayBeforeKeepsItsScheduleWhenItsBack() {
+        val today = AppSettings(schedule).dayID(Instant.now())
+        val yesterday = DayID.adding(-1, today)!!
+        val lived = Schedule(clock(-5), clock(9))
+        store.save(DayLog(yesterday, lived.wakeMinute).add("work", 10 upTo 14, lived).plan(emptyList(), 0, lived))
+        val saved = store.load(yesterday, AppSettings(schedule))
+        assertEquals(lived, saved.schedule)
+        val model = model(lunch)
+        model.setSchedule(Schedule(clock(3), clock(-6)))
+        assertEquals(yesterday, model.today)
+        assertEquals(saved, model.todayLog)
+        // The day gone back from has its routine laid out for its new times, and nothing is written over the other.
+        eventually(clock(3)) { store.load(today, model.settings).schedule?.wakeMinute }
+        assertEquals(saved, store.load(yesterday, model.settings))
     }
 
     // Timers
