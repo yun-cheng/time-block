@@ -1,17 +1,26 @@
 package dev.timeblock.app
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
+import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import dev.timeblock.shared.DayModel
 import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
     private val model: DayModel by viewModels()
+
+    // Whatever the answer, alarms are set all the same, and show only with leave to.
+    private val askToNotify = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -24,6 +33,10 @@ class MainActivity : ComponentActivity() {
                     model.tick()
                 }
             }
+            val settings = model.settings
+            val notifies = model.timers.any { it.countdown != null } || settings.notifiesWindDown ||
+                settings.notifiesBedtime || settings.templates.any { it.notifies }
+            LaunchedEffect(notifies) { if (notifies) askToNotifyOnce() }
             DayScreen(model, isSystemInDarkTheme())
         }
     }
@@ -31,5 +44,20 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         model.tick()
+    }
+
+    /** Asks for leave to notify the first time something would: a countdown, or a reminder that's on. */
+    private fun askToNotifyOnce() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val permission = Manifest.permission.POST_NOTIFICATIONS
+        if (ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED) return
+        val preferences = getPreferences(MODE_PRIVATE)
+        if (preferences.getBoolean(ASKED, false)) return
+        preferences.edit { putBoolean(ASKED, true) }
+        askToNotify.launch(permission)
+    }
+
+    private companion object {
+        const val ASKED = "askedToNotify"
     }
 }
