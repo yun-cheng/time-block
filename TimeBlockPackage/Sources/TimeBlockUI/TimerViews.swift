@@ -74,7 +74,7 @@ public struct TimerList: View {
         return HStack(spacing: 8) {
             Label(name(of: timer), systemImage: category?.symbol ?? "questionmark")
                 .foregroundStyle(category.map { theme.color(of: $0) } ?? theme.text)
-                .font(.system(size: 12, weight: .semibold))
+                .dayFont(12, weight: .semibold)
                 .lineLimit(1)
             Spacer(minLength: 4)
             Image(systemName: timer.countdown == nil ? "stopwatch" : "timer")
@@ -82,7 +82,7 @@ public struct TimerList: View {
                 .accessibilityHidden(true)
                 .help(timer.countdown.map { "Counting down from \(Int($0) / 60) min" } ?? "Counting up")
             Text(Self.clock(remaining ?? timer.elapsed(at: date)))
-                .font(.system(size: 13, weight: .bold, design: .monospaced))
+                .dayFont(13, weight: .bold, design: .monospaced)
                 .foregroundStyle(isOver ? theme.accent : theme.text)
                 .help(isOver ? "Over its countdown" : "")
                 .accessibilityLabel(Self.spoken(timer, at: date))

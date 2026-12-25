@@ -50,7 +50,7 @@ struct StartTimerButton: View {
             isOpen.toggle()
         } label: {
             Label("Start Timer", systemImage: "stopwatch")
-                .font(.system(size: 11, weight: .semibold))
+                .dayFont(11, weight: .semibold)
         }
         .buttonStyle(DayButtonStyle(theme: theme, isOn: isOpen))
         .help("Start a timer that logs an activity as it goes")
@@ -160,7 +160,7 @@ struct TrackSwitch: View {
                 .help(option.name)
             }
         }
-        .font(.system(size: 12, weight: .semibold))
+        .dayFont(12, weight: .semibold)
         .padding(.trailing, -6)
         .touchOverhang(.trailing, around: 25)
     }

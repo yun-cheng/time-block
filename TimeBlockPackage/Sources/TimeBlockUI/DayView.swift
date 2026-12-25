@@ -62,13 +62,15 @@ public struct DayView: View {
             Spacer(minLength: 8)
             controls.corner?(theme)
         }
-        .font(.system(size: 13, weight: .medium, design: .monospaced))
+        .dayFont(13, weight: .medium, design: .monospaced)
         .foregroundStyle(theme.secondaryText)
         #if os(iOS)
         // Its buttons' targets reach into the room above it, and get narrower with the day, so the line fits another
         // day's date and Today, and ‹ and › stay put going between days.
         .padding(.top, -10)
         .environment(\.touchWidth, min(44, max(28, (contentWidth - 192) / 4)))
+        // It's full across a phone at its usual size.
+        .dynamicTypeSize(contentWidth < 420 ? .large ... .large : .large ... .xxLarge)
         #endif
     }
 
@@ -85,7 +87,7 @@ public struct DayView: View {
                 .font(.system(size: Self.counterSize, weight: .bold, design: .rounded))
                 .foregroundStyle(theme.text)
             Text(snapshot.status.isAhead ? "planned" : "logged")
-                .font(.system(size: 14, weight: .semibold))
+                .dayFont(14, weight: .semibold)
                 .foregroundStyle(theme.secondaryText)
         }
         .accessibilityElement(children: .combine)
@@ -149,7 +151,7 @@ public struct DayView: View {
                         VStack(alignment: .leading, spacing: 0) {
                             counter(theme: theme, size: Self.counterSize)
                             Text(MoodCopy.caption(snapshot.mood))
-                                .font(.system(size: 14, weight: .semibold))
+                                .dayFont(14, weight: .semibold)
                                 .foregroundStyle(theme.secondaryText)
                         }
                         .accessibilityElement(children: .combine)
@@ -178,7 +180,7 @@ public struct DayView: View {
             }
             if let line = MoodCopy.line(snapshot.mood) {
                 Text(line)
-                    .font(.system(size: 15, weight: .bold, design: .monospaced))
+                    .dayFont(15, weight: .bold, design: .monospaced)
                     .foregroundStyle(theme.accent)
             }
             grid(theme: theme, blockSize: blockSize)
@@ -212,12 +214,12 @@ public struct DayView: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 if let date = otherDate {
                     Text(date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
-                        .font(.system(size: 22, weight: .bold, design: .rounded))
+                        .dayFont(22, weight: .bold, design: .rounded)
                         .foregroundStyle(theme.text)
                 } else {
                     counter(theme: theme, size: 26)
                     Label(clockLabel, systemImage: snapshot.track.symbol)
-                        .font(.system(size: 12, weight: .medium, design: .monospaced))
+                        .dayFont(12, weight: .medium, design: .monospaced)
                         .foregroundStyle(theme.secondaryText)
                 }
                 Spacer(minLength: 8)
@@ -332,7 +334,7 @@ public struct DayView: View {
                 Spacer()
                 if let hint = hint(for: editor) {
                     Text(hint)
-                        .font(.system(size: 11))
+                        .dayFont(11)
                         .foregroundStyle(theme.secondaryText)
                 }
             }
@@ -387,8 +389,8 @@ public struct DayView: View {
 
     private func stat(_ value: String, _ label: String, _ theme: MoodTheme, color: Color? = nil) -> some View {
         HStack(spacing: 4) {
-            Text(value).font(.system(size: 13, weight: .bold).monospacedDigit()).foregroundStyle(color ?? theme.text)
-            Text(label).font(.system(size: 12)).foregroundStyle(theme.secondaryText)
+            Text(value).dayFont(13, weight: .bold).monospacedDigit().foregroundStyle(color ?? theme.text)
+            Text(label).dayFont(12).foregroundStyle(theme.secondaryText)
         }
         .accessibilityElement(children: .combine)
     }

@@ -61,7 +61,7 @@ struct BlockInfo: View {
                 }
             }
         }
-        .font(.system(size: 11, weight: .semibold))
+        .dayFont(11, weight: .semibold)
         .lineLimit(1)
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
