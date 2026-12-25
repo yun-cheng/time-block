@@ -297,6 +297,26 @@ class DayModelTest {
         assertEquals(saved, store.load(yesterday, model.settings))
     }
 
+    // Saving
+
+    @Test
+    fun aModelOpenedRightAfterAnEditHasIt() {
+        // As when the screen closes and opens again while the widget is still being drawn.
+        DayModel.onChange = { Thread.sleep(300) }
+        try {
+            val model = model()
+            model.log(10 upTo 14, "work")
+            model.startTimer("reading")
+            model.showTrack(Track.BODY)
+            val reopened = DayModel(app)
+            assertEquals(Track.BODY, reopened.settings.track)
+            assertEquals(listOf("reading"), reopened.timers.map { it.categoryID })
+            assertEquals(model.todayLog, reopened.todayLog)
+        } finally {
+            DayModel.onChange = {}
+        }
+    }
+
     // Timers
 
     @Test
@@ -365,6 +385,6 @@ class DayModelTest {
         val reopened = DayModel(app)
         assertEquals(listOf<String?>("Reading: time's up"), alarmTitles())
         reopened.stopTimer(reopened.timers.single().id)
-        assertEquals(emptyList(), alarmTitles())
+        eventually(emptyList()) { alarmTitles() }
     }
 }

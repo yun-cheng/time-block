@@ -123,14 +123,29 @@ class AlarmReceiver : BroadcastReceiver() {
         Alarms.notify(
             context, id, intent.getStringExtra(Alarms.TITLE) ?: return, intent.getStringExtra(Alarms.BODY) ?: "")
         // Each reminder sets the ones after it, so they keep coming on days the app isn't opened.
-        if (id.startsWith(Reminder.ID_PREFIX)) Alarms(context).planFromStore()
+        if (id.startsWith(Reminder.ID_PREFIX)) inBackground { Alarms(context).planFromStore() }
     }
 }
 
 /** Sets the alarms again after a restart, an update, or a change of clock or time zone. */
 class ClockReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        Alarms(context).planFromStore()
-        DayModel.onChange(context.applicationContext)
+        inBackground {
+            Alarms(context).planFromStore()
+            DayModel.onChange(context.applicationContext)
+        }
+    }
+}
+
+/** Does [work] with the app's own saving, which the system waits for: reading the day and drawing it would hold up the
+ *  screen, and alarms set from before a change would be set over those set after it. */
+private fun BroadcastReceiver.inBackground(work: () -> Unit) {
+    val pending = goAsync()
+    DayModel.inBackground {
+        try {
+            work()
+        } finally {
+            pending.finish()
+        }
     }
 }

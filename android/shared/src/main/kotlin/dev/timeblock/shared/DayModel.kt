@@ -27,7 +27,9 @@ import dev.timeblock.core.Track
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import java.io.IOException
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
@@ -45,6 +47,11 @@ class BlockChange(val kind: Kind, val name: String) {
  * is saved as it changes, in the background one after another. Edits to the blocks can be undone and redone.
  */
 class DayModel(application: Application) : AndroidViewModel(application) {
+    // A model closed just before may still be saving, and what's read from before that would be saved over it.
+    init {
+        runBlocking { inBackground {}.join() }
+    }
+
     private val store = DayStore(application)
     private val alarms = Alarms(application)
     private val preferences = application.getSharedPreferences("timers", Context.MODE_PRIVATE)
@@ -384,7 +391,8 @@ class DayModel(application: Application) : AndroidViewModel(application) {
     /** Drops a timer without logging what it ran. */
     fun deleteTimer(id: String) {
         put(timers.filter { it.id != id })
-        alarms.cancel(id)
+        // After anything setting the alarms again from the timers saved before.
+        write { alarms.cancel(id) }
     }
 
     private fun put(timers: List<LiveTimer>) {
@@ -576,7 +584,7 @@ class DayModel(application: Application) : AndroidViewModel(application) {
 
     /** Runs [work] in the background after everything before it, carrying on when the screen closes. */
     private fun write(work: () -> Unit) {
-        saving.launch {
+        inBackground {
             try {
                 work()
             } catch (error: IOException) {
@@ -591,5 +599,8 @@ class DayModel(application: Application) : AndroidViewModel(application) {
 
         @OptIn(ExperimentalCoroutinesApi::class)
         private val saving = CoroutineScope(Dispatchers.IO.limitedParallelism(1))
+
+        /** Runs [work] off the main thread once everything before it is saved, so what it reads is the latest. */
+        internal fun inBackground(work: () -> Unit): Job = saving.launch { work() }
     }
 }
