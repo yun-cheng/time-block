@@ -156,7 +156,7 @@ public struct DayView: View {
     var timers: TimerControls?
     /// Just the counter, the blocks and the timers, small, for a window kept over other apps.
     var isCompact: Bool
-    /// Side of the whole day's blocks, smaller on a screen too narrow for them.
+    /// Side of the whole day's blocks, which follows the screen on iOS (see `blockSize(of:fitting:)`).
     var blockSize: CGFloat
     var controls: DayControls
     @Environment(\.colorScheme) private var colorScheme
@@ -243,12 +243,23 @@ public struct DayView: View {
         BlockGridView.contentWidth(of: snapshot, blockSize: blockSize) + 2 * padding
     }
 
-    /// The biggest blocks, up to the usual size, that fit the whole day of `snapshot` in `width`.
-    public static func blockSize(of snapshot: DaySnapshot, fitting width: CGFloat) -> CGFloat {
+    /// The biggest blocks that fit the whole day of `snapshot` across a screen of `size`: past the usual size, up to
+    /// `largestBlockSize`, only as far as the day fits its height too, so it doesn't scroll for being big.
+    public static func blockSize(of snapshot: DaySnapshot, fitting size: CGSize) -> CGFloat {
         let labels = BlockGridView.contentWidth(of: snapshot, blockSize: 0)
         let perPoint = BlockGridView.contentWidth(of: snapshot, blockSize: 1) - labels
-        return min(blockSize, max(8, (width - 2 * padding - labels) / perPoint))
+        let across = (size.width - 2 * padding - labels) / perPoint
+        let down = (size.height - heightAroundBlocks) / BlockGridView.blocksHigh(for: snapshot)
+        return max(8, min(across, max(blockSize, min(down, largestBlockSize))))
     }
+
+    /// The most the blocks grow on a big screen, where the text around them stays the size it is.
+    private static let largestBlockSize: CGFloat = 36
+    /// About how much of the day's height isn't its blocks: the counter and stats, what's on now and the legend.
+    private static let heightAroundBlocks: CGFloat = 320
+
+    /// How wide the whole day's column is.
+    private var contentWidth: CGFloat { BlockGridView.contentWidth(of: snapshot, blockSize: blockSize) }
 
     /// The compact day's blocks, and the room around them.
     private static let compactBlockSize: CGFloat = 15
@@ -316,7 +327,7 @@ public struct DayView: View {
             Legend(snapshot: snapshot, theme: theme, limit: 4, fontSize: 11, wraps: true)
         }
         // One column as wide as the blocks, so the counter, stats, timers and legend line up with them.
-        .frame(width: BlockGridView.contentWidth(of: snapshot, blockSize: blockSize))
+        .frame(width: contentWidth)
         .padding(Self.padding)
         // Extra space goes below the day rather than into bigger blocks.
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

@@ -435,12 +435,22 @@ public struct BlockGridView: View {
     static func contentWidth(of snapshot: DaySnapshot, blockSize: CGFloat, showsHourLabels: Bool = true) -> CGFloat {
         GridLayout.width(side: blockSize, labelWidth: labelWidth(showsHourLabels), blocksPerGroup: snapshot.grid.blocksPerGroup)
     }
+
+    /// How many blocks high the whole day of `snapshot` is, the gaps, the room around it and the minute labels in.
+    static func blocksHigh(for snapshot: DaySnapshot) -> CGFloat {
+        let count = rowCount(for: snapshot)
+        let gaps = snapshot.grid.rowsAfterGaps(schedule: snapshot.status.schedule, rowCount: count)
+        return GridLayout.height(side: 1, rows: 0..<count, rowsAfterGaps: gaps, hasHeader: !snapshot.grid.labeledMinutes.isEmpty)
+            + 2 * marginRatio
+    }
+
     private var hasMinuteLabels: Bool { showsHourLabels && !snapshot.grid.labeledMinutes.isEmpty }
     private var rowsAfterGaps: Set<Int> {
         snapshot.grid.rowsAfterGaps(schedule: snapshot.status.schedule, rowCount: Self.rowCount(for: snapshot))
     }
     /// Room around a fixed-size grid for what reaches past the blocks, like the current block's ring.
-    private var margin: CGFloat { blockSize.map { $0 * 0.4 } ?? 0 }
+    private var margin: CGFloat { blockSize.map { $0 * Self.marginRatio } ?? 0 }
+    private static let marginRatio: CGFloat = 0.4
 
     private func layout(size: CGSize) -> GridLayout {
         GridLayout(

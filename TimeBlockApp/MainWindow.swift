@@ -97,12 +97,12 @@ struct MainWindow: View {
         }
     }
     #else
-    /// The whole day filling the screen, its blocks smaller where it's too narrow for them, with the settings beside
-    /// it where there's room (an iPad's) and in a sheet over it where there isn't (a phone's).
+    /// The whole day filling the screen, its blocks as big as fit, with the settings beside it where there's room (an
+    /// iPad's) and in a sheet over it where there isn't (a phone's).
     private var layout: some View {
         GeometryReader { screen in
             ScrollView {
-                day(blockSize: DayView.blockSize(of: model.snapshot, fitting: screen.size.width))
+                day(blockSize: DayView.blockSize(of: model.snapshot, fitting: screen.size))
                     .frame(minHeight: screen.size.height)
             }
         }
