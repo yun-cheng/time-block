@@ -162,6 +162,7 @@ private fun TimedActivitySheet(
     ) {
         Box(
             Modifier
+                .sheetKeys(onDismiss)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp)
                 .padding(bottom = 18.dp)

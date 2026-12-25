@@ -40,6 +40,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.isMetaPressed
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -76,6 +78,8 @@ fun ActivitiesSheet(model: DayModel, snapshot: DaySnapshot, theme: MoodTheme, ra
         Column(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier
+                // Undo and the day's other shortcuts work as they do with it closed.
+                .sheetKeys(onDismiss) { (it.isCtrlPressed || it.isMetaPressed) && handleKey(it, model) {} }
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp)
                 .padding(bottom = 18.dp)

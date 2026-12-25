@@ -180,7 +180,11 @@ private fun SettingsSheet(model: DayModel, isDark: Boolean, onDismiss: () -> Uni
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = settingsColors(isDark).background,
     ) {
-        SettingsPanel(model, isDark, Modifier.fillMaxSize())
+        SettingsPanel(
+            model, isDark,
+            Modifier
+                .fillMaxSize()
+                .sheetKeys(onDismiss))
     }
 }
 
@@ -309,9 +313,24 @@ private fun Footer(model: DayModel, snapshot: DaySnapshot, theme: MoodTheme, ope
     Legend(snapshot, theme, limit = 4)
 }
 
+/** The keys of a sheet over the day, which has the keyboard once it opens: Escape [close]s it, as it does a dialog, and
+ *  others go to [onKey]. */
+@Composable
+internal fun Modifier.sheetKeys(close: () -> Unit, onKey: (KeyEvent) -> Boolean = { false }): Modifier {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    return onKeyEvent {
+        if (it.key != Key.Escape) return@onKeyEvent onKey(it)
+        if (it.type == KeyEventType.KeyDown) close()
+        true
+    }
+        .focusRequester(focus)
+        .focusable()
+}
+
 /** The Mac app's keys, with Ctrl for ⌘: Delete clears the selection, Enter opens its activities, Escape drops it, and
  *  Ctrl+Z, Ctrl+Shift+Z, Ctrl+[, Ctrl+], Ctrl+T, Ctrl+1 and Ctrl+2 undo, redo, change day and change view. */
-private fun handleKey(event: KeyEvent, model: DayModel, openActivities: () -> Unit): Boolean {
+internal fun handleKey(event: KeyEvent, model: DayModel, openActivities: () -> Unit): Boolean {
     if (event.type != KeyEventType.KeyDown) return false
     if (event.isCtrlPressed || event.isMetaPressed) {
         when (event.key) {
