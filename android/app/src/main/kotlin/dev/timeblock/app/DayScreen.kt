@@ -80,6 +80,9 @@ import dev.timeblock.shared.reducesMotion
 /** How wide the window must be for the settings to go beside the day rather than in a sheet over it. */
 private val roomForSettings = 720.dp
 
+/** How wide the settings are beside the day: enough for a name and a length on one line. */
+private val panelWidth = 392.dp
+
 /**
  * The window, as the Swift app's `MainWindow`: the day filling it, with the settings beside it where there's room (a
  * tablet's) and in a sheet over it where there isn't (a phone's), and what shows over the day: the activities for the
@@ -104,7 +107,6 @@ fun DayScreen(model: DayModel, isDark: Boolean) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val hasRoom = maxWidth >= roomForSettings
             val isBeside = hasRoom && showsSettings
-            val panelWidth = (maxWidth * 0.35f).coerceIn(344.dp, 400.dp)
             Box(
                 Modifier
                     .fillMaxSize()
