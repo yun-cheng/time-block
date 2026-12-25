@@ -11,9 +11,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -34,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -53,6 +52,8 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -110,20 +111,27 @@ fun CategoryPalette(
                 if (isSearching) query = "" else groupID = null
                 isTaken
             })
-        Row(Modifier.height(IntrinsicSize.Min)) {
+        var chipsX by remember { mutableFloatStateOf(0f) }
+        Row(
+            // A line between them as tall as the taller, drawn since the chips can't say how tall they'll be ahead.
+            Modifier.drawBehind {
+                if (groups.size <= 1) return@drawBehind
+                val x = chipsX - 11.dp.toPx()
+                drawRect(theme.text.copy(alpha = 0.1f), Offset(x, 0f), Size(1.dp.toPx(), size.height))
+            },
+            horizontalArrangement = Arrangement.spacedBy(21.dp),
+        ) {
             if (groups.size > 1) {
                 Sidebar(groups, group, isLit = !isSearching, theme) {
                     query = ""
                     groupID = it?.id
                 }
-                Box(
-                    Modifier
-                        .padding(horizontal = 10.dp)
-                        .width(1.dp)
-                        .fillMaxHeight()
-                        .background(theme.text.copy(alpha = 0.1f)))
             }
-            Column(Modifier.weight(1f)) {
+            Column(
+                Modifier
+                    .weight(1f)
+                    .onPlaced { chipsX = it.positionInParent().x },
+            ) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
