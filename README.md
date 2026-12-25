@@ -262,9 +262,8 @@ a picker sharing a row is a `RowPicker`, a menu on iOS. Keep to both when adding
 
 ### Apple Watch
 
-The watch app has a scheme of its own, `TimeBlockWatch`, and isn't embedded in the iPhone app, so building that doesn't
-need the watchOS platform. Pick a watch as the run destination in Xcode, or build it for the simulator, which needs
-watchOS from Xcode ▸ Settings ▸ Components:
+The watch app comes with the iPhone's, and installs on its paired watch. To run it by itself, pick the `TimeBlockWatch`
+scheme and a watch in Xcode; a simulated one needs watchOS from Xcode ▸ Settings ▸ Components. Building needs neither:
 
 ```bash
 xcodebuild -project TimeBlock.xcodeproj -scheme TimeBlockWatch -derivedDataPath .build/xcode -destination 'generic/platform=watchOS Simulator' build

@@ -17,6 +17,7 @@
 		0B00000000000000000000A8 /* TimeBlockKit in Frameworks */ = {isa = PBXBuildFile; productRef = 0C0000000000000000000007 /* TimeBlockKit */; };
 		0B00000000000000000000A9 /* TimeBlockUI in Frameworks */ = {isa = PBXBuildFile; productRef = 0C0000000000000000000008 /* TimeBlockUI */; };
 		0B00000000000000000000AA /* TimeBlockWatchWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 0F0000000000000000000004 /* TimeBlockWatchWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		0B00000000000000000000E1 /* TimeBlockWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 0F0000000000000000000003 /* TimeBlockWatch.app */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -33,6 +34,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 0E0000000000000000000004;
 			remoteInfo = TimeBlockWatchWidgetExtension;
+		};
+		0D00000000000000000000E2 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0A0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0E0000000000000000000003;
+			remoteInfo = TimeBlockWatch;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -57,6 +65,17 @@
 				0B00000000000000000000AA /* TimeBlockWatchWidgetExtension.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0B00000000000000000000E2 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				0B00000000000000000000E1 /* TimeBlockWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXCopyFilesBuildPhase section */
@@ -182,11 +201,13 @@
 				0B0000000000000000000012 /* Frameworks */,
 				0B0000000000000000000013 /* Resources */,
 				0B0000000000000000000014 /* Embed Foundation Extensions */,
+				0B00000000000000000000E2 /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				0D0000000000000000000002 /* PBXTargetDependency */,
+				0D00000000000000000000E1 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				0A0000000000000000000004 /* TimeBlockApp */,
@@ -399,6 +420,12 @@
 			isa = PBXTargetDependency;
 			target = 0E0000000000000000000004 /* TimeBlockWatchWidgetExtension */;
 			targetProxy = 0D0000000000000000000003 /* PBXContainerItemProxy */;
+		};
+		0D00000000000000000000E1 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			platformFilter = ios;
+			target = 0E0000000000000000000003 /* TimeBlockWatch */;
+			targetProxy = 0D00000000000000000000E2 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 

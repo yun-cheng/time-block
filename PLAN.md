@@ -39,7 +39,7 @@ TimeBlock.xcodeproj        depends on TimeBlockPackage; source folders sync auto
 ├── TimeBlockApp/          Mac app: day window with a settings panel (⌘,), menu bar extra
 ├── TimeBlockShared/       the model behind the app and the watch app
 ├── TimeBlockWidget/       WidgetKit extension (small / medium / large), view picked per widget
-├── TimeBlockWatch/        watch app, a scheme of its own: not embedded in the iPhone app yet
+├── TimeBlockWatch/        watch app, embedded in the iPhone app; a scheme of its own runs it alone
 ├── TimeBlockWatchWidget/  its complications
 ├── TimeBlockWidgetShared/ the timeline behind the widget and the complications
 └── Config/                entitlements, widget Info.plist
@@ -460,7 +460,7 @@ matters more. Either way the Watch gets its days through the iPhone.
 | M5 | **Sleep‑shift plan** | stepped bedtime schedule drives the grid | ✅ done (Settings ▸ Sleep Shift); jet lag later |
 | M6 | **Calendar import** | events show as pre‑logged blocks | |
 | M7 | **Interactive widget buttons + Mac activity hints** | 1‑tap log from the widget; grey blocks show "Away / Coding / Call" suggestions | |
-| M8 | **iPhone + Apple Watch** | watch app, complications, Smart Stack, location and motion data | 🟡 the app and widget run on iPhone and iPad, tried in the simulator; the watch app and complications built but not run on a watch, nor embedded in the iPhone app; Smart Stack, location and motion left |
+| M8 | **iPhone + Apple Watch** | watch app, complications, Smart Stack, location and motion data | 🟡 the app and widget run on iPhone and iPad, tried in the simulator; the watch app and complications come with the iPhone app, built but not run on a watch; Smart Stack, location and motion left |
 | M9 | **Android** (§2) | the Android app logs a day as the iPhone app does, with its widget and notifications; `fixtures/` pass in Swift and Kotlin | 🟡 the app logs a day as the iPhone's does, on phones and tablets, with timers, settings, routines and exact alarms, tried in the emulator; the widget and the Wear OS app, tile and complication built and tested but not run on a device |
 | M10 | **Sync** (§4) | Mac, iPhone, iPad, Watch and Android show the same days, settings and timers; edits made offline on two devices merge block by block | |
 
