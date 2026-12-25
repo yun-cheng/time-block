@@ -2,7 +2,6 @@ package dev.timeblock.app.widget
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.DashPathEffect
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
@@ -14,11 +13,18 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.VectorGroup
 import androidx.compose.ui.graphics.vector.VectorPath
 import androidx.compose.ui.graphics.vector.toPath
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import dev.timeblock.app.GridEdit
+import dev.timeblock.app.drawBlocks
+import dev.timeblock.app.drawRing
+import dev.timeblock.app.rowCount
 import dev.timeblock.core.BlockCell
 import dev.timeblock.core.DaySnapshot
 import dev.timeblock.core.Mood
@@ -40,10 +46,11 @@ enum class WidgetFamily {
     SMALL, MEDIUM, LARGE;
 
     companion object {
-        /** The family that suits a widget of [width] by [height], in dp. */
+        /** The family that suits a widget of [width] by [height], in dp. The whole day takes three rows of the home
+         *  screen: on two, over 230 dp on some phones, its blocks would be too small to read. */
         fun of(width: Float, height: Float): WidgetFamily = when {
             width < 230 -> SMALL
-            height < 230 -> MEDIUM
+            height < 300 -> MEDIUM
             else -> LARGE
         }
     }
@@ -137,7 +144,7 @@ class WidgetDrawing(
 
         val area = Rect(padding + column + 12, padding, width - padding, height - padding)
         val side = (area.width - LABEL_WIDTH) / GridLayout.blocksWide(snapshot.grid.blocksPerGroup)
-        val fitting = ((area.height / side + GridLayout.GAP_RATIO) / (1 + GridLayout.GAP_RATIO)).toInt()
+        val fitting = (((area.height - gridHeader) / side + GridLayout.GAP_RATIO) / (1 + GridLayout.GAP_RATIO)).toInt()
         drawGrid(area, rowsAroundNow(max(5, fitting)))
     }
 
@@ -161,7 +168,7 @@ class WidgetDrawing(
             drawLegend(padding, foot - 3, right - padding, limit = 4)
         }
         drawStoryBar(padding, foot - 32, right - padding)
-        drawGrid(Rect(padding, padding + 46, right, foot - 42), Span(0, rowCount))
+        drawGrid(Rect(padding, padding + 46, right, foot - 42), Span(0, rowCount(snapshot)))
     }
 
     // Parts
@@ -223,30 +230,28 @@ class WidgetDrawing(
         }
     }
 
-    private val rowCount: Int
-        get() {
-            val slots = snapshot.status.schedule.gridOffset + snapshot.cells.size
-            return (slots + Schedule.BLOCKS_PER_HOUR - 1) / Schedule.BLOCKS_PER_HOUR
-        }
-
     /** [count] rows around the current hour, for widgets too small for the whole day. */
     private fun rowsAroundNow(count: Int): Span {
         val slot = (snapshot.status.currentIndex ?: 0) + snapshot.status.schedule.gridOffset
-        val current = min(slot / Schedule.BLOCKS_PER_HOUR, rowCount - 1)
-        val start = max(0, min(current - count / 2, rowCount - count))
-        return Span(start, min(rowCount, start + count))
+        val current = min(slot / Schedule.BLOCKS_PER_HOUR, rowCount(snapshot) - 1)
+        val start = max(0, min(current - count / 2, rowCount(snapshot) - count))
+        return Span(start, min(rowCount(snapshot), start + count))
     }
+
+    /** Room over the blocks for the minute numbers, when the settings put any there. */
+    private val gridHeader: Float get() = if (snapshot.grid.labeledMinutes.isEmpty()) 0f else 12f
 
     /** [rows] of the day in [area], as the app's grid draws them. */
     private fun drawGrid(area: Rect, rows: Span) {
-        if (rows.isEmpty || area.width <= LABEL_WIDTH || area.height <= 0) return
+        val room = area.height - gridHeader
+        if (rows.isEmpty || area.width <= LABEL_WIDTH || room <= 0) return
         val schedule = snapshot.status.schedule
         val grid = GridLayout(
-            Size(area.width, area.height), rows, schedule.gridOffset, LABEL_WIDTH, snapshot.grid.blocksPerGroup,
-            snapshot.grid.rowsAfterGaps(schedule, rowCount))
+            Size(area.width, room), rows, schedule.gridOffset, LABEL_WIDTH, snapshot.grid.blocksPerGroup,
+            snapshot.grid.rowsAfterGaps(schedule, rowCount(snapshot)))
         val used = grid.side * GridLayout.blocksHigh(rows, grid.rowsAfterGaps)
         canvas.save()
-        canvas.translate(area.left, area.top + (area.height - used) / 2)
+        canvas.translate(area.left, area.top + gridHeader + (room - used) / 2)
         val size = (grid.side * 0.8f).coerceIn(7f, 11f)
         for (row in rows) {
             val first = row * Schedule.BLOCKS_PER_HOUR - schedule.gridOffset
@@ -256,35 +261,21 @@ class WidgetDrawing(
             canvas.drawText(
                 hour, grid.originX - 6 - label.measureText(hour), grid.y(row) + grid.side / 2 + size * 0.36f, label)
         }
-        for (cell in snapshot.cells) {
-            if ((cell.index + schedule.gridOffset) / Schedule.BLOCKS_PER_HOUR !in rows) continue
-            val rect = grid.frame(cell.index)
-            drawCell(rect, grid.radius, theme.paint(cell, snapshot.categories))
-            if (cell.phase != BlockCell.Phase.CURRENT) continue
-            val ring = Paint(Paint.ANTI_ALIAS_FLAG)
-            ring.style = Paint.Style.STROKE
-            ring.strokeWidth = max(1f, grid.gap * 0.45f)
-            ring.color = theme.text.toArgb()
-            drawRounded(rect.inflate(grid.gap * 0.55f), grid.radius + grid.gap * 0.55f, ring)
+        val number = text(size, theme.secondaryText, isMono = horror)
+        for (minute in snapshot.grid.labeledMinutes) {
+            val label = "%02d".format(minute)
+            val center = grid.x(minute / Schedule.BLOCK_MINUTES) + grid.side / 2
+            canvas.drawText(label, center - number.measureText(label) / 2, -3f, number)
+        }
+        // The app's own drawing of them, still: stacks, planned ones and what the horror does to them.
+        CanvasDrawScope().draw(
+            Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(canvas), Size(area.width, room),
+        ) {
+            drawBlocks(GridEdit(snapshot, selection = null, selectedLayer = null), theme, grid, time = 0.0)
+            val current = snapshot.cells.firstOrNull { it.phase == BlockCell.Phase.CURRENT }?.index
+            if (current != null) drawRing(current, grid, theme.text)
         }
         canvas.restore()
-    }
-
-    private fun drawCell(rect: Rect, radius: Float, fill: CellPaint) {
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        when (fill) {
-            is CellPaint.Solid -> drawRounded(rect, radius, paint.apply { color = fill.color.toArgb() })
-            is CellPaint.Empty -> drawRounded(rect, radius, paint.apply { color = fill.color.toArgb() })
-            is CellPaint.Planned -> {
-                val line = max(0.6f, rect.width * 0.1f)
-                drawRounded(rect, radius, paint.apply { color = fill.color.copy(alpha = 0.18f).toArgb() })
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = line
-                paint.color = fill.color.copy(alpha = 0.9f).toArgb()
-                if (fill.dashed) paint.pathEffect = DashPathEffect(floatArrayOf(line * 1.6f, line * 1.2f), 0f)
-                drawRounded(rect.deflate(line / 2), radius, paint)
-            }
-        }
     }
 
     private fun drawRounded(rect: Rect, radius: Float, paint: Paint) =

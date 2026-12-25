@@ -52,12 +52,22 @@ fun DrawScope.drawGridLabels(edit: GridEdit, theme: MoodTheme, grid: GridLayout,
     }
 }
 
-/** The blocks at [time] on the animation clock, 0 for a still frame, with what's selected, dragged or pointed at. */
+/** The blocks at [time] on the animation clock, 0 for a still frame, with what's selected, dragged or pointed at. A
+ *  widget too small for the whole day has only some rows of them. */
 fun DrawScope.drawBlocks(edit: GridEdit, theme: MoodTheme, grid: GridLayout, time: Double) {
-    for (cell in edit.snapshot.cells) drawBlock(cell, edit, theme, grid, time)
+    val visible = edit.snapshot.cells.filter { (it.index + grid.offset) / Schedule.BLOCKS_PER_HOUR in grid.rows }
+    for (cell in visible) drawBlock(cell, edit, theme, grid, time)
     drawHandles(edit, theme, grid)
-    if (theme.mood >= Mood.DREAD) drawDrips(edit, theme, grid, time)
+    if (theme.mood >= Mood.DREAD) drawDrips(visible, edit, theme, grid, time)
     drawBedtimeLine(edit, theme, grid)
+}
+
+/** The ring around the block in progress, in the gaps beside it. */
+fun DrawScope.drawRing(index: Int, grid: GridLayout, color: Color) {
+    val ring = grid.frame(index).inflate(grid.gap * 0.55f)
+    drawRoundRect(
+        color, ring.topLeft, ring.size, CornerRadius(grid.radius + grid.gap * 0.55f),
+        style = Stroke(max(1.dp.toPx(), grid.gap * 0.45f)))
 }
 
 private fun DrawScope.drawBlock(cell: BlockCell, edit: GridEdit, theme: MoodTheme, grid: GridLayout, time: Double) {
@@ -164,10 +174,12 @@ private fun DrawScope.drawHandles(edit: GridEdit, theme: MoodTheme, grid: GridLa
 }
 
 /** Past bedtime, some blocks drip, their drops growing and shrinking a little. */
-private fun DrawScope.drawDrips(edit: GridEdit, theme: MoodTheme, grid: GridLayout, time: Double) {
+private fun DrawScope.drawDrips(
+    cells: List<BlockCell>, edit: GridEdit, theme: MoodTheme, grid: GridLayout, time: Double,
+) {
     val side = grid.side
     val isNightmare = theme.mood == Mood.NIGHTMARE
-    for (cell in edit.snapshot.cells) {
+    for (cell in cells) {
         if (cell.phase == BlockCell.Phase.FUTURE || noise(cell.index, 7) >= if (isNightmare) 0.3 else 0.16) continue
         val color = (theme.paint(cell, edit.snapshot.categories) as? CellPaint.Solid)?.color ?: continue
         val rect = grid.frame(cell.index)
