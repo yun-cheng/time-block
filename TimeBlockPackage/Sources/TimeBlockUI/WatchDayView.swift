@@ -585,6 +585,8 @@ public struct WatchSelectionView: View {
         case .selection:
             offset = min(max(boundary - range.lowerBound, -range.lowerBound), snapshot.cells.count - range.upperBound)
         }
+        // Turned past where that stops, the crown stops there too, so turning it back moves it at once.
+        syncCrown()
     }
 
     /// Selects `new`, still just the activity picked out while all of it holds that.
