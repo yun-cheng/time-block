@@ -14,7 +14,6 @@ extension BlockGridView {
         let animated = time > 0
         let tick = Int(time * 9)
         let side = grid.side
-        let gap = grid.gap
         let radius = grid.radius
         let gridWidth = grid.gridWidth
         let originX = grid.originX
