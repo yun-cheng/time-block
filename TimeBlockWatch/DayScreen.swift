@@ -76,6 +76,10 @@ struct DayScreen: View {
             updateUndo()
             showUndoToast()
         }
+        // A new day drops the selection, and leaves the activities nothing to log.
+        .onChange(of: model.selection) {
+            if model.selection == nil, sheet == .activities { sheet = nil }
+        }
         // Changing the routines or schedule drops what could be undone.
         .onChange(of: model.settings) { updateUndo() }
     }

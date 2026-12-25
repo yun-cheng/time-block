@@ -7,10 +7,12 @@ import WidgetKit
 struct DayComplicationView: View {
     let entry: DayEntry
     @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetRenderingMode) private var renderingMode
 
     var body: some View {
         let snapshot = entry.snapshot
-        let theme = MoodTheme(mood: snapshot.mood, colorScheme: .dark)
+        // On a tinted face only a color's opacity is left, which the calm theme tells blocks apart by, as in a widget.
+        let theme = MoodTheme(mood: renderingMode == .fullColor ? snapshot.mood : .calm, colorScheme: .dark)
         content(snapshot, theme: theme)
             .containerBackground(for: .widget) { MoodBackground(theme: theme) }
     }

@@ -59,12 +59,17 @@ extension BlockGridView {
             .accessibilityHidden(selection == nil)
     }
 
-    /// Selects from the selection's start to its end moved by some blocks, at least one and inside the day.
+    /// Selects from the selection's start to its end moved by some blocks, at least one and inside the day; still just
+    /// the activity picked out while all of it holds that.
     private func moveSelection(start: Int = 0, end: Int = 0) {
         guard let selection else { return }
         let lower = max(0, selection.lowerBound + start)
         let upper = min(snapshot.cells.count, selection.upperBound + end)
-        if lower < upper { onDrag?(lower..<upper) }
+        guard lower < upper else { return }
+        let layer = selectedLayer.flatMap { layer in
+            snapshot.cells[lower..<upper].allSatisfy { $0.layer(layer) != nil } ? layer : nil
+        }
+        select((lower..<upper, layer))
     }
 }
 
