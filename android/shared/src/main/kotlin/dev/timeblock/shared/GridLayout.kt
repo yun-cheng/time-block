@@ -1,4 +1,4 @@
-package dev.timeblock.app
+package dev.timeblock.shared
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect

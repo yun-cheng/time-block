@@ -66,6 +66,11 @@ import dev.timeblock.core.CategoryGroup
 import dev.timeblock.core.DaySnapshot
 import dev.timeblock.core.Schedule
 import dev.timeblock.core.Span
+import dev.timeblock.shared.DayModel
+import dev.timeblock.shared.MoodTheme
+import dev.timeblock.shared.Tool
+import dev.timeblock.shared.symbolIcon
+import dev.timeblock.shared.toColor
 
 /**
  * What the selected blocks can be logged as, in a sheet as on an iPhone: the tools and the times selected, the

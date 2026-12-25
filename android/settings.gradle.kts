@@ -16,4 +16,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "TimeBlock"
 include(":core")
+include(":shared")
 include(":app")

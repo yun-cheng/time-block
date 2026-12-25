@@ -1,4 +1,4 @@
-package dev.timeblock.app
+package dev.timeblock.shared
 
 import androidx.compose.ui.graphics.Color
 import dev.timeblock.core.BlockCategory

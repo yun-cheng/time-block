@@ -38,15 +38,13 @@ kotlin {
 }
 
 dependencies {
-    implementation(project(":core"))
+    implementation(project(":shared"))
 
     val composeBom = platform("androidx.compose:compose-bom:2025.09.00")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
-    // Stand-ins for the SF Symbols activities name (see Symbols.kt); R8 drops the unused ones from a release build.
-    implementation("androidx.compose.material:material-icons-extended:1.7.8")
     implementation("androidx.compose.ui:ui-tooling-preview")
     debugImplementation("androidx.compose.ui:ui-tooling")
 
