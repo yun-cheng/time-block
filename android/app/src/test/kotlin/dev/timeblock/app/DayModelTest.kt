@@ -245,6 +245,42 @@ class DayModelTest {
         assertEquals(162, model.snapshot.status.schedule.awakeBlocks)
     }
 
+    @Test
+    fun aSleepShiftFromTomorrowMovesTheDaysAheadAlone() {
+        val model = model(lunch)
+        val tomorrow = DayID.adding(1, model.today)!!
+        val dayAfter = DayID.adding(2, model.today)!!
+        model.show(dayAfter)
+        model.log(0 upTo 6, "exercise")
+        val today = model.todayLog
+        // An hour earlier to bed tomorrow, and up the morning after.
+        model.startSleepShift(
+            SleepShift(schedule, tomorrow, stepMinutes = 60), Schedule(clock(-5), clock(9)))
+        assertEquals(schedule, model.schedule)
+        assertEquals(today, model.todayLog)
+        // The blocks selected would be others now, and both what's logged and the routine keep their clock times.
+        assertNull(model.selection)
+        assertEquals((12..17).toList(), model.blocks("exercise"))
+        assertEquals(lunchRange.shifted(12).toList(), model.blocks("lunch"))
+        assertFalse(model.canUndo)
+        eventually(listOf(lunchRange.shifted(12))) {
+            store.load(dayAfter, model.settings).logs.filter { it.categoryID == "lunch" }.map { it.range }
+        }
+    }
+
+    @Test
+    fun aSleepShiftThatMovesNoDayPlannedKeepsUndoAndTheSelection() {
+        val model = model(lunch)
+        model.log(10 upTo 14, "work")
+        model.startSleepShift(
+            SleepShift(schedule, DayID.adding(1, model.today)!!, stepMinutes = 60), Schedule(clock(-5), clock(9)))
+        assertEquals(10 upTo 14, model.selection)
+        assertTrue(model.canUndo)
+        model.undo()
+        assertEquals(emptyList(), model.blocks("work"))
+        assertEquals(lunchRange.toList(), model.blocks("lunch"))
+    }
+
     // Days
 
     @Test

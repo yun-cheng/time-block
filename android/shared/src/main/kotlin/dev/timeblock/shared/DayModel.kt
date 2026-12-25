@@ -165,7 +165,7 @@ class DayModel(application: Application) : AndroidViewModel(application) {
         savedSettings = value
         val scheduleChanged = value.schedule(dayLog.day) != old.schedule(dayLog.day)
         // Block indexes count from wake time, so a selection would point at other times.
-        if (scheduleChanged && shownDay >= dayLog.day) select(null)
+        if (shownDay >= dayLog.day && value.schedule(shownDay) != old.schedule(shownDay)) select(null)
         val day = dayLog.day
         loadDayIfNeeded()
         // A shift that's there already is over, so changing the schedule later doesn't start it again.
@@ -173,9 +173,13 @@ class DayModel(application: Application) : AndroidViewModel(application) {
         saveSettings()
         // Templates are clock times: moving the wake time moves their blocks too. Whether one notifies moves none, and
         // laying them out again would bring back blocks of it cleared, and take away undo.
-        if (layouts(savedSettings.templates) != layouts(old.templates) || scheduleChanged) {
-            // A later wake time can put you back on the day before, which was lived on the old one and keeps it.
-            replan(isTodayToo = dayLog.day >= day)
+        val templatesChanged = layouts(savedSettings.templates) != layouts(old.templates)
+        if (templatesChanged || savedSettings.schedule != old.schedule || savedSettings.sleepShift != old.sleepShift) {
+            // A later wake time can put you back on the day before, which was lived on the old one and keeps it. A
+            // sleep shift can move days ahead and leave today as it is.
+            replan(isTodayToo = (templatesChanged || scheduleChanged) && dayLog.day >= day) {
+                templatesChanged || savedSettings.schedule(it) != old.schedule(it)
+            }
         }
         planReminders()
         changed()
@@ -536,21 +540,24 @@ class DayModel(application: Application) : AndroidViewModel(application) {
     private fun layouts(templates: List<Template>): List<Template> = templates.map { it.copy(notifies = false) }
 
     /** Lays changed templates out again over the blocks still to come, today's when [isTodayToo] and those of the days
-     *  ahead already planned; what's already happened stays. Edits from before can't be undone after it: putting their
-     *  logs back would take the new plan away too. */
-    private fun replan(isTodayToo: Boolean) {
-        undoStack.clear()
-        redoStack.clear()
+     *  ahead already planned that [isChanged] picks; what's already happened stays. Edits from before can't be undone
+     *  after it: putting their logs back would take the new plan away too. */
+    private fun replan(isTodayToo: Boolean, isChanged: (String) -> Boolean) {
+        // With those still being saved, such as the day just gone back from.
+        val ahead = (store.savedDays() + unsaved.keys).distinct().filter { it > dayLog.day && isChanged(it) }
+        if (isTodayToo || ahead.isNotEmpty()) {
+            undoStack.clear()
+            redoStack.clear()
+        }
         if (isTodayToo) {
             dayLog = dayLog.plan(settings.templates, firstBlockToCome, schedule, settings.categories)
             save(dayLog)
         }
-        // With those still being saved, such as the day just gone back from.
-        for (day in (store.savedDays() + unsaved.keys).distinct().filter { it > dayLog.day }) {
+        for (day in ahead) {
             val log = saved(day)
             if (log.isPlanned) save(log.plan(settings.templates, 0, schedule(log), settings.categories))
         }
-        otherLog?.takeIf { it.day > dayLog.day }?.let { otherLog = load(it.day) }
+        otherLog?.takeIf { it.day > dayLog.day && isChanged(it.day) }?.let { otherLog = load(it.day) }
     }
 
     private fun planReminders() {
