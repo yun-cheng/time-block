@@ -100,6 +100,8 @@ corner, or ⌘,), menu bar extra, notifications, and a WidgetKit widget in three
 The app and widget run on iPhone and iPad too: the day fills the screen, its blocks smaller where it's narrow.
 Logging, editing, timers and settings have been tried in the iPhone simulator. An Android app is under way: its core,
 TimeBlockKit in Kotlin, passes the same tests and reads and writes the same JSON; the app itself is next.
+There's an Apple Watch app with complications too, with days and settings of its own until devices sync. It builds, but
+hasn't been run on a watch or in the watch simulator yet.
 Next up is a nudge for unlogged time; see the milestones in PLAN.md.
 
 ### Logging
@@ -184,7 +186,11 @@ TimeBlockPackage/          Swift package, shared by everything
   TimeBlockPrototype/      design playground with a time slider; also renders PNGs
 TimeBlock.xcodeproj        app + widget extension for Mac, iPhone and iPad, depends on the package
 TimeBlockApp/              app target sources
+TimeBlockShared/           the model behind the app and the watch app: days, edits, undo, timers, alarms
 TimeBlockWidget/           widget extension sources
+TimeBlockWatch/            watch app sources, built with the TimeBlockWatch scheme
+TimeBlockWatchWidget/      its complications
+TimeBlockWidgetShared/     the timeline behind the widget and the complications
 Config/                    entitlements, widget Info.plist
 android/                   Gradle project for the Android app
   core/                    TimeBlockKit in Kotlin, with the same tests

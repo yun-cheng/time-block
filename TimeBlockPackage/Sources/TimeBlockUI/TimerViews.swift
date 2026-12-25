@@ -124,6 +124,8 @@ public struct TimerList: View {
     }
 }
 
+// Too small to tap on the watch, which picks a length from a wheel.
+#if !os(watchOS)
 /// Sets a countdown the way the day is drawn: an hour to a row of five-minute blocks, filled up to the length, three
 /// hours of them. Showing hours, an hour is one big block instead, up to 24, over a row of the minutes past them; a
 /// row of hours shows once the one before it is filled. Click a block to fill up to it, or the last one filled to
@@ -295,3 +297,4 @@ public struct CountdownBlocks: View {
         return cells.filter { kind == nil || $0.kind == kind }.min { distance(frame($0)) < distance(frame($1)) }!
     }
 }
+#endif

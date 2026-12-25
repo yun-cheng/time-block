@@ -46,6 +46,8 @@ public struct BlockGridView: View {
     var onSelectLayer: ((Range<Int>, String) -> Void)?
     /// Shown beside the selection's label while it isn't being dragged: a button for what to do with it.
     var selectionAccessory: AnyView?
+    /// Whether a label floats over the blocks it's about; the watch says the same above the grid.
+    var showsLabel = true
 
     /// First and last block of the drag in progress.
     @State var drag: (start: Int, end: Int)?
@@ -173,6 +175,7 @@ public struct BlockGridView: View {
                         Color.clear
                             .contentShape(Rectangle())
                             .gesture(paintGesture(size: proxy.size))
+                            #if !os(watchOS)
                             .contextMenu {
                                 if let onClear, let pointed, let target = snapshot.clearable(
                                     at: pointed, selection: selection, selectedLayer: selectedLayer, card: pointedLayer) {
@@ -193,7 +196,8 @@ public struct BlockGridView: View {
                                     isOverHandle = false
                                 }
                             }
-                        if let range = labeled {
+                            #endif
+                        if showsLabel, let range = labeled {
                             let bounds = proxy.bounds(of: Self.labelSpace) ?? CGRect(origin: .zero, size: proxy.size)
                             HStack(spacing: Self.accessorySpacing) {
                                 BlockInfo(

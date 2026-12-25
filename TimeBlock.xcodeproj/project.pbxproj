@@ -12,6 +12,11 @@
 		0B00000000000000000000A3 /* TimeBlockKit in Frameworks */ = {isa = PBXBuildFile; productRef = 0C0000000000000000000003 /* TimeBlockKit */; };
 		0B00000000000000000000A4 /* TimeBlockUI in Frameworks */ = {isa = PBXBuildFile; productRef = 0C0000000000000000000004 /* TimeBlockUI */; };
 		0B00000000000000000000A5 /* TimeBlockWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 0F0000000000000000000002 /* TimeBlockWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		0B00000000000000000000A6 /* TimeBlockKit in Frameworks */ = {isa = PBXBuildFile; productRef = 0C0000000000000000000005 /* TimeBlockKit */; };
+		0B00000000000000000000A7 /* TimeBlockUI in Frameworks */ = {isa = PBXBuildFile; productRef = 0C0000000000000000000006 /* TimeBlockUI */; };
+		0B00000000000000000000A8 /* TimeBlockKit in Frameworks */ = {isa = PBXBuildFile; productRef = 0C0000000000000000000007 /* TimeBlockKit */; };
+		0B00000000000000000000A9 /* TimeBlockUI in Frameworks */ = {isa = PBXBuildFile; productRef = 0C0000000000000000000008 /* TimeBlockUI */; };
+		0B00000000000000000000AA /* TimeBlockWatchWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 0F0000000000000000000004 /* TimeBlockWatchWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -21,6 +26,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 0E0000000000000000000002;
 			remoteInfo = TimeBlockWidgetExtension;
+		};
+		0D0000000000000000000003 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0A0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0E0000000000000000000004;
+			remoteInfo = TimeBlockWatchWidgetExtension;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -36,11 +48,24 @@
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		0B0000000000000000000034 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				0B00000000000000000000AA /* TimeBlockWatchWidgetExtension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		0F0000000000000000000001 /* TimeBlock.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TimeBlock.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		0F0000000000000000000002 /* TimeBlockWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TimeBlockWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		0F0000000000000000000003 /* TimeBlockWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TimeBlockWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		0F0000000000000000000004 /* TimeBlockWatchWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TimeBlockWatchWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -57,6 +82,26 @@
 		0A0000000000000000000006 /* Config */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Config;
+			sourceTree = "<group>";
+		};
+		0A0000000000000000000007 /* TimeBlockShared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = TimeBlockShared;
+			sourceTree = "<group>";
+		};
+		0A0000000000000000000008 /* TimeBlockWidgetShared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = TimeBlockWidgetShared;
+			sourceTree = "<group>";
+		};
+		0A0000000000000000000009 /* TimeBlockWatch */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = TimeBlockWatch;
+			sourceTree = "<group>";
+		};
+		0A000000000000000000000A /* TimeBlockWatchWidget */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = TimeBlockWatchWidget;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -80,6 +125,24 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		0B0000000000000000000032 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0B00000000000000000000A6 /* TimeBlockKit in Frameworks */,
+				0B00000000000000000000A7 /* TimeBlockUI in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0B0000000000000000000042 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0B00000000000000000000A8 /* TimeBlockKit in Frameworks */,
+				0B00000000000000000000A9 /* TimeBlockUI in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -88,6 +151,10 @@
 			children = (
 				0A0000000000000000000004 /* TimeBlockApp */,
 				0A0000000000000000000005 /* TimeBlockWidget */,
+				0A0000000000000000000007 /* TimeBlockShared */,
+				0A0000000000000000000008 /* TimeBlockWidgetShared */,
+				0A0000000000000000000009 /* TimeBlockWatch */,
+				0A000000000000000000000A /* TimeBlockWatchWidget */,
 				0A0000000000000000000006 /* Config */,
 				0A0000000000000000000003 /* Products */,
 			);
@@ -98,6 +165,8 @@
 			children = (
 				0F0000000000000000000001 /* TimeBlock.app */,
 				0F0000000000000000000002 /* TimeBlockWidgetExtension.appex */,
+				0F0000000000000000000003 /* TimeBlockWatch.app */,
+				0F0000000000000000000004 /* TimeBlockWatchWidgetExtension.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -121,6 +190,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				0A0000000000000000000004 /* TimeBlockApp */,
+				0A0000000000000000000007 /* TimeBlockShared */,
 			);
 			name = TimeBlock;
 			packageProductDependencies = (
@@ -145,6 +215,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				0A0000000000000000000005 /* TimeBlockWidget */,
+				0A0000000000000000000008 /* TimeBlockWidgetShared */,
 			);
 			name = TimeBlockWidgetExtension;
 			packageProductDependencies = (
@@ -153,6 +224,58 @@
 			);
 			productName = TimeBlockWidgetExtension;
 			productReference = 0F0000000000000000000002 /* TimeBlockWidgetExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		0E0000000000000000000003 /* TimeBlockWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0CF000000000000000000004 /* Build configuration list for PBXNativeTarget "TimeBlockWatch" */;
+			buildPhases = (
+				0B0000000000000000000031 /* Sources */,
+				0B0000000000000000000032 /* Frameworks */,
+				0B0000000000000000000033 /* Resources */,
+				0B0000000000000000000034 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				0D0000000000000000000004 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				0A0000000000000000000007 /* TimeBlockShared */,
+				0A0000000000000000000009 /* TimeBlockWatch */,
+			);
+			name = TimeBlockWatch;
+			packageProductDependencies = (
+				0C0000000000000000000005 /* TimeBlockKit */,
+				0C0000000000000000000006 /* TimeBlockUI */,
+			);
+			productName = TimeBlockWatch;
+			productReference = 0F0000000000000000000003 /* TimeBlockWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
+		0E0000000000000000000004 /* TimeBlockWatchWidgetExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0CF000000000000000000005 /* Build configuration list for PBXNativeTarget "TimeBlockWatchWidgetExtension" */;
+			buildPhases = (
+				0B0000000000000000000041 /* Sources */,
+				0B0000000000000000000042 /* Frameworks */,
+				0B0000000000000000000043 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				0A0000000000000000000008 /* TimeBlockWidgetShared */,
+				0A000000000000000000000A /* TimeBlockWatchWidget */,
+			);
+			name = TimeBlockWatchWidgetExtension;
+			packageProductDependencies = (
+				0C0000000000000000000007 /* TimeBlockKit */,
+				0C0000000000000000000008 /* TimeBlockUI */,
+			);
+			productName = TimeBlockWatchWidgetExtension;
+			productReference = 0F0000000000000000000004 /* TimeBlockWatchWidgetExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
@@ -170,6 +293,12 @@
 					};
 					0E0000000000000000000002 = {
 						CreatedOnToolsVersion = 26.5;
+					};
+					0E0000000000000000000003 = {
+						CreatedOnToolsVersion = 27.2;
+					};
+					0E0000000000000000000004 = {
+						CreatedOnToolsVersion = 27.2;
 					};
 				};
 			};
@@ -192,6 +321,8 @@
 			targets = (
 				0E0000000000000000000001 /* TimeBlock */,
 				0E0000000000000000000002 /* TimeBlockWidgetExtension */,
+				0E0000000000000000000003 /* TimeBlockWatch */,
+				0E0000000000000000000004 /* TimeBlockWatchWidgetExtension */,
 			);
 		};
 /* End PBXProject section */
@@ -205,6 +336,20 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		0B0000000000000000000023 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0B0000000000000000000033 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0B0000000000000000000043 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -228,6 +373,20 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		0B0000000000000000000031 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0B0000000000000000000041 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -235,6 +394,11 @@
 			isa = PBXTargetDependency;
 			target = 0E0000000000000000000002 /* TimeBlockWidgetExtension */;
 			targetProxy = 0D0000000000000000000001 /* PBXContainerItemProxy */;
+		};
+		0D0000000000000000000004 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 0E0000000000000000000004 /* TimeBlockWatchWidgetExtension */;
+			targetProxy = 0D0000000000000000000003 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -436,6 +600,120 @@
 			};
 			name = Release;
 		};
+		0CF000000000000000000041 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Config/TimeBlockWatch.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = PS6X9X4H2H;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Time Block";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = dev.timeblock.TimeBlock;
+				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.timeblock.TimeBlock.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+		0CF000000000000000000042 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Config/TimeBlockWatch.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = PS6X9X4H2H;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Time Block";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = dev.timeblock.TimeBlock;
+				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.timeblock.TimeBlock.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
+		0CF000000000000000000051 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Config/TimeBlockWatchWidget.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = PS6X9X4H2H;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/TimeBlockWidget-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Time Block";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.timeblock.TimeBlock.watchkitapp.Widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+		0CF000000000000000000052 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Config/TimeBlockWatchWidget.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = PS6X9X4H2H;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/TimeBlockWidget-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Time Block";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.timeblock.TimeBlock.watchkitapp.Widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -466,6 +744,24 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		0CF000000000000000000004 /* Build configuration list for PBXNativeTarget "TimeBlockWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0CF000000000000000000041 /* Debug */,
+				0CF000000000000000000042 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		0CF000000000000000000005 /* Build configuration list for PBXNativeTarget "TimeBlockWatchWidgetExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0CF000000000000000000051 /* Debug */,
+				0CF000000000000000000052 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -492,6 +788,26 @@
 			productName = TimeBlockKit;
 		};
 		0C0000000000000000000004 /* TimeBlockUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 0C0000000000000000000010 /* XCLocalSwiftPackageReference "TimeBlockPackage" */;
+			productName = TimeBlockUI;
+		};
+		0C0000000000000000000005 /* TimeBlockKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 0C0000000000000000000010 /* XCLocalSwiftPackageReference "TimeBlockPackage" */;
+			productName = TimeBlockKit;
+		};
+		0C0000000000000000000006 /* TimeBlockUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 0C0000000000000000000010 /* XCLocalSwiftPackageReference "TimeBlockPackage" */;
+			productName = TimeBlockUI;
+		};
+		0C0000000000000000000007 /* TimeBlockKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 0C0000000000000000000010 /* XCLocalSwiftPackageReference "TimeBlockPackage" */;
+			productName = TimeBlockKit;
+		};
+		0C0000000000000000000008 /* TimeBlockUI */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 0C0000000000000000000010 /* XCLocalSwiftPackageReference "TimeBlockPackage" */;
 			productName = TimeBlockUI;
