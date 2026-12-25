@@ -1,8 +1,6 @@
 package dev.timeblock.app.settings
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,8 +16,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import dev.timeblock.core.DayID
 import dev.timeblock.core.GridMarks
@@ -41,13 +37,7 @@ fun SettingsPanel(model: DayModel, isDark: Boolean, modifier: Modifier = Modifie
                 verticalArrangement = Arrangement.spacedBy(22.dp),
                 modifier = modifier
                     .background(MaterialTheme.colorScheme.background)
-                    // A number being typed goes in before whatever is tapped next does its work.
-                    .pointerInput(typedNumber) {
-                        awaitEachGesture {
-                            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                            typedNumber.commit?.invoke()
-                        }
-                    }
+                    .takesTyped(typedNumber)
                     .imePadding()
                     .verticalScroll(rememberScrollState())
                     .fillMaxWidth()

@@ -40,10 +40,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.isMetaPressed
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -73,6 +78,8 @@ fun ActivitiesSheet(model: DayModel, snapshot: DaySnapshot, theme: MoodTheme, ra
         Column(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier
+                // Undo and the day's other shortcuts work as they do with it closed.
+                .sheetKeys(onDismiss) { (it.isCtrlPressed || it.isMetaPressed) && handleKey(it, model) {} }
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp)
                 .padding(bottom = 18.dp)
@@ -184,8 +191,9 @@ private fun NoteField(
                 .background(theme.text.copy(alpha = 0.07f), RoundedCornerShape(7.dp))
                 .padding(horizontal = 8.dp, vertical = 7.dp),
         ) {
+            val prompt = if (isMixed) "Several notes" else "Add a note"
             if (text.isEmpty()) {
-                Text(if (isMixed) "Several notes" else "Add a note", color = theme.secondaryText, fontSize = 14.sp)
+                Text(prompt, Modifier.clearAndSetSemantics {}, color = theme.secondaryText, fontSize = 14.sp)
             }
             BasicTextField(
                 text, { text = it },
@@ -193,8 +201,13 @@ private fun NoteField(
                 textStyle = TextStyle(color = theme.text, fontSize = 14.sp),
                 cursorBrush = SolidColor(theme.text),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { commit.value() }),
-                modifier = Modifier.fillMaxWidth())
+                keyboardActions = KeyboardActions(onDone = {
+                    commit.value()
+                    defaultKeyboardAction(ImeAction.Done)
+                }),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { contentDescription = prompt })
         }
     }
 }

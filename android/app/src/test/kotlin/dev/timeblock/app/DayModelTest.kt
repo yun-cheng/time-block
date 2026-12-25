@@ -1,0 +1,370 @@
+package dev.timeblock.app
+
+import android.app.AlarmManager
+import dev.timeblock.core.AppSettings
+import dev.timeblock.core.DayID
+import dev.timeblock.core.DayLog
+import dev.timeblock.core.LiveTimer
+import dev.timeblock.core.Schedule
+import dev.timeblock.core.SleepShift
+import dev.timeblock.core.Span
+import dev.timeblock.core.Template
+import dev.timeblock.core.Track
+import dev.timeblock.core.upTo
+import dev.timeblock.shared.BlockChange
+import dev.timeblock.shared.DayModel
+import dev.timeblock.shared.DayStore
+import dev.timeblock.shared.Tool
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.time.Instant
+import java.time.LocalTime
+import java.time.temporal.ChronoUnit
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** The model behind the screen, on a day four hours in whatever the time the tests run: its first 48 blocks are over,
+ *  and it has 120 more. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class DayModelTest {
+    private val app = RuntimeEnvironment.getApplication()
+    private val store = DayStore(app)
+
+    /** The clock [hours] from now, on a block. */
+    private fun clock(hours: Int): Int {
+        val now = LocalTime.now()
+        return (now.hour * 60 + now.minute / 5 * 5 + hours * 60).mod(Schedule.DAY_MINUTES)
+    }
+
+    private val schedule = Schedule(clock(-4), clock(10))
+
+    /** A block still to come, and what comes back on it. */
+    private val lunch = Template(id = "lunch", categoryID = "lunch", startMinute = clock(2), length = 6)
+    private val lunchRange = 72 upTo 78
+
+    private fun model(vararg templates: Template): DayModel {
+        store.save(AppSettings(schedule, templates = templates.toList()))
+        return DayModel(app)
+    }
+
+    private fun DayModel.log(range: Span, categoryID: String?) {
+        select(range)
+        choose(categoryID)
+    }
+
+    /** The blocks of the day shown that hold [categoryID]. */
+    private fun DayModel.blocks(categoryID: String): List<Int> =
+        snapshot.cells.filter { categoryID in it.categoryIDs }.map { it.index }
+
+    /** Waits for what's done in the background, and gives up after a while. */
+    private fun <T> eventually(expected: T, actual: () -> T) {
+        val end = System.nanoTime() + 5_000_000_000
+        while (actual() != expected && System.nanoTime() < end) Thread.sleep(10)
+        assertEquals(expected, actual())
+    }
+
+    private val alarms get() = shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms
+
+    /** What the alarms set would say, the soonest first. */
+    @Suppress("DEPRECATION")
+    private fun alarmTitles(): List<String?> = synchronized(alarms) { alarms.toList() }.sortedBy { it.triggerAtMs }
+        .map { shadowOf(it.operation).savedIntent.getStringExtra("title") }
+
+    // Editing
+
+    @Test
+    fun anEditIsUndoneAndRedone() {
+        val model = model()
+        model.log(10 upTo 14, "work")
+        assertEquals((10..13).toList(), model.blocks("work"))
+        assertEquals(10 upTo 14, model.selection)
+        assertEquals(BlockChange.Kind.MADE, model.lastChange?.kind)
+
+        model.log(12 upTo 16, "reading")
+        assertEquals(listOf(10, 11), model.blocks("work"))
+        model.undo()
+        assertEquals((10..13).toList(), model.blocks("work"))
+        assertEquals(12 upTo 16, model.selection)
+        assertEquals(BlockChange.Kind.UNDONE, model.lastChange?.kind)
+        model.undo()
+        assertEquals(emptyList(), model.blocks("work"))
+        assertFalse(model.canUndo)
+
+        model.redo()
+        model.redo()
+        assertEquals(listOf(10, 11), model.blocks("work"))
+        assertEquals((12..15).toList(), model.blocks("reading"))
+        assertFalse(model.canRedo)
+        eventually(2) { store.load(model.today, model.settings).logs.size }
+    }
+
+    @Test
+    fun aNewEditDropsWhatWasUndone() {
+        val model = model()
+        model.log(10 upTo 14, "work")
+        model.undo()
+        model.log(20 upTo 24, "reading")
+        assertFalse(model.canRedo)
+        // Nothing to take back when nothing changed.
+        model.undo()
+        model.log(30 upTo 32, null)
+        assertFalse(model.canUndo)
+    }
+
+    @Test
+    fun undoGoesBackToTheDayAndViewItWasMadeIn() {
+        val model = model()
+        model.showDay(-1)
+        model.log(10 upTo 14, "work")
+        model.showToday()
+        model.showTrack(Track.BODY)
+        model.undo()
+        assertEquals(DayID.adding(-1, model.today), model.shownDay)
+        assertEquals(Track.ACTIVITY, model.settings.track)
+        assertEquals(emptyList(), model.blocks("work"))
+    }
+
+    @Test
+    fun draggingAnEndResizes() {
+        val model = model()
+        model.log(10 upTo 14, "work")
+        model.resize(8 upTo 12)
+        assertEquals((8..11).toList(), model.blocks("work"))
+        assertEquals(8 upTo 12, model.selection)
+        model.undo()
+        assertEquals((10..13).toList(), model.blocks("work"))
+        assertEquals(10 upTo 14, model.selection)
+    }
+
+    @Test
+    fun movingTakesTheSelectionAlong() {
+        val model = model()
+        model.log(10 upTo 12, "work")
+        model.log(13 upTo 14, "reading")
+        model.select(10 upTo 14)
+        model.move(20)
+        assertEquals(listOf(30, 31), model.blocks("work"))
+        assertEquals(listOf(33), model.blocks("reading"))
+        assertEquals(30 upTo 34, model.selection)
+    }
+
+    @Test
+    fun addingStacksOnceAndACardIsChangedAlone() {
+        val model = model()
+        model.log(10 upTo 14, "commute")
+        model.tool = Tool.ADD
+        model.toggle("podcast")
+        assertEquals(Tool.NORMAL, model.tool)
+        assertEquals(listOf("commute", "podcast"), model.snapshot.cells[10].categoryIDs.sorted())
+
+        model.select(10 upTo 14, "podcast")
+        model.annotate("Episode 12")
+        assertEquals("Episode 12", model.snapshot.cells[10].layer("podcast")?.note)
+        assertNull(model.snapshot.cells[10].layer("commute")?.note)
+        model.choose("reading")
+        assertEquals("reading", model.selectedLayer)
+        model.clear(10 upTo 14, "reading")
+        assertEquals(listOf("commute"), model.snapshot.cells[10].categoryIDs)
+        assertNull(model.selectedLayer)
+    }
+
+    // The routine and the schedule
+
+    @Test
+    fun changingTheScheduleLaysTheRoutineOutAgain() {
+        val model = model(lunch)
+        assertEquals(lunchRange.toList(), model.blocks("lunch"))
+        model.log(10 upTo 12, "work")
+        model.setSchedule(Schedule(clock(-5), schedule.bedMinute))
+        // An hour more at the start: both keep their clock times.
+        assertEquals(lunchRange.shifted(12).toList(), model.blocks("lunch"))
+        assertEquals(listOf(22, 23), model.blocks("work"))
+        assertNull(model.selection)
+        assertFalse(model.canUndo)
+        eventually(clock(-5)) { store.load(model.today, model.settings).schedule?.wakeMinute }
+    }
+
+    @Test
+    fun whetherARoutineNotifiesMovesNothing() {
+        val model = model(lunch)
+        model.log(lunchRange, null)
+        model.settings = model.settings.copy(templates = listOf(lunch.copy(notifies = true)))
+        assertEquals(emptyList(), model.blocks("lunch"))
+        assertTrue(model.canUndo)
+        model.undo()
+        assertEquals(lunchRange.toList(), model.blocks("lunch"))
+        // Its length does.
+        model.settings = model.settings.copy(templates = listOf(lunch.copy(length = 3)))
+        assertEquals(listOf(72, 73, 74), model.blocks("lunch"))
+        assertFalse(model.canUndo)
+    }
+
+    @Test
+    fun aRoutineFollowsItsActivity() {
+        val model = model(
+            Template(
+                id = "shower", categoryID = "shower", anchor = Template.Anchor.AFTER, afterCategoryID = "exercise",
+                length = 3))
+        model.log(80 upTo 86, "exercise")
+        assertEquals(listOf(86, 87, 88), model.blocks("shower"))
+        model.move(10)
+        assertEquals(listOf(96, 97, 98), model.blocks("shower"))
+        model.undo()
+        model.undo()
+        assertEquals(emptyList(), model.blocks("shower"))
+    }
+
+    @Test
+    fun stoppingASleepShiftKeepsTodaysTimes() {
+        val model = model()
+        val target = Schedule(schedule.wakeMinute, clock(8))
+        model.startSleepShift(SleepShift(schedule, model.today, stepMinutes = 30), target)
+        val tonight = clock(9) + 30
+        assertEquals(tonight.mod(Schedule.DAY_MINUTES), model.schedule.bedMinute)
+        assertEquals(target, model.settings.schedule)
+        model.stopSleepShift()
+        assertNull(model.settings.sleepShift)
+        assertEquals(tonight.mod(Schedule.DAY_MINUTES), model.settings.schedule.bedMinute)
+        assertEquals(162, model.snapshot.status.schedule.awakeBlocks)
+    }
+
+    // Days
+
+    @Test
+    fun aDayAheadIsSavedOnceChanged() {
+        val model = model(lunch)
+        val tomorrow = DayID.adding(1, model.today)!!
+        model.showDay(1)
+        assertEquals(tomorrow, model.shownDay)
+        assertEquals(lunchRange.toList(), model.blocks("lunch"))
+        assertFalse(tomorrow in store.savedDays())
+        model.log(0 upTo 6, "exercise")
+        eventually(true) { tomorrow in store.savedDays() }
+        // Straight back to it, saved or not yet.
+        model.showToday()
+        model.showDay(1)
+        assertEquals((0..5).toList(), model.blocks("exercise"))
+        // Its routine moves with the settings too.
+        model.settings = model.settings.copy(templates = emptyList())
+        assertEquals(emptyList(), model.blocks("lunch"))
+        assertEquals((0..5).toList(), model.blocks("exercise"))
+    }
+
+    @Test
+    fun theDayRollsOver() {
+        val model = model(lunch)
+        val day = model.today
+        val yesterday = DayID.adding(-1, day)!!
+        model.log(10 upTo 14, "work")
+        // Waking 3 hours from now, the day so far is still yesterday's.
+        model.setSchedule(Schedule(clock(3), clock(-6)))
+        assertEquals(yesterday, model.today)
+        assertTrue(model.isShowingToday)
+        assertNull(model.selection)
+        assertEquals(emptyList(), model.blocks("work"))
+        // Going ahead to the day, it comes while it's shown.
+        model.show(day)
+        assertFalse(model.isShowingToday)
+        model.setSchedule(schedule)
+        assertEquals(day, model.today)
+        assertTrue(model.isShowingToday)
+        assertEquals((10..13).toList(), model.blocks("work"))
+        assertEquals(lunchRange.toList(), model.blocks("lunch"))
+    }
+
+    @Test
+    fun theDayBeforeKeepsItsScheduleWhenItsBack() {
+        val today = AppSettings(schedule).dayID(Instant.now())
+        val yesterday = DayID.adding(-1, today)!!
+        val lived = Schedule(clock(-5), clock(9))
+        store.save(DayLog(yesterday, lived.wakeMinute).add("work", 10 upTo 14, lived).plan(emptyList(), 0, lived))
+        val saved = store.load(yesterday, AppSettings(schedule))
+        assertEquals(lived, saved.schedule)
+        val model = model(lunch)
+        model.setSchedule(Schedule(clock(3), clock(-6)))
+        assertEquals(yesterday, model.today)
+        assertEquals(saved, model.todayLog)
+        // The day gone back from has its routine laid out for its new times, and nothing is written over the other.
+        eventually(clock(3)) { store.load(today, model.settings).schedule?.wakeMinute }
+        assertEquals(saved, store.load(yesterday, model.settings))
+    }
+
+    // Timers
+
+    @Test
+    fun aTimerOverSeveralDaysIsLoggedOnEach() {
+        val started = Instant.now().minus(26, ChronoUnit.HOURS)
+        store.save(listOf(LiveTimer(id = "read", categoryID = "reading", startedAt = started)))
+        val model = model()
+        // As it runs.
+        assertTrue(0 in model.blocks("reading"))
+        model.stopTimer("read")
+        assertEquals(emptyList(), model.timers)
+        assertEquals((0..model.snapshot.status.currentIndex!!).toList(), model.blocks("reading"))
+        assertEquals("reading", model.todayLog.sessions.single().categoryID)
+        model.showDay(-1)
+        val first = model.blocks("reading").first()
+        assertTrue(first in 23..25, "Started at block $first")
+        // On through the night, up to when the next day takes over.
+        assertEquals(model.snapshot.cells.lastIndex, model.blocks("reading").last())
+        assertTrue(model.snapshot.cells.size > schedule.awakeBlocks)
+        // Undone on today, the only day of it that was shown.
+        model.undo()
+        assertTrue(model.isShowingToday)
+        assertEquals(emptyList(), model.blocks("reading"))
+        eventually(emptyList()) { store.loadTimers() }
+    }
+
+    @Test
+    fun aDeletedTimerLogsNothing() {
+        val started = Instant.now().minus(1, ChronoUnit.HOURS)
+        store.save(listOf(LiveTimer(id = "read", categoryID = "reading", startedAt = started)))
+        val model = model()
+        model.startTimer("reading")
+        assertEquals(1, model.timers.size, "One to an activity")
+        model.deleteTimer("read")
+        assertEquals(emptyList(), model.blocks("reading"))
+        assertFalse(model.canUndo)
+    }
+
+    // Alarms
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun alarmsAreSetForWhatsComing() {
+        val model = model(lunch.copy(notifies = true))
+        val today = listOf(
+            "Lunch", "Time to wind down", "It's bedtime", "30 minutes past bedtime", "2 hours past bedtime")
+        eventually(today + today) { alarmTitles() }
+
+        // Logged over, a routine has nothing to say today.
+        model.log(lunchRange, "work")
+        eventually(today.drop(1) + today) { alarmTitles() }
+
+        model.settings = model.settings.copy(notifiesWindDown = false, notifiesBedtime = false)
+        eventually(listOf<String?>("Lunch")) { alarmTitles() }
+        model.settings = model.settings.copy(templates = emptyList())
+        eventually(emptyList()) { alarmTitles() }
+
+        model.countdownMinutes = 25
+        model.startTimer("reading")
+        assertEquals(listOf<String?>("Reading: time's up"), alarmTitles())
+        assertNotEquals(0L, alarms.first().triggerAtMs)
+        // Set again when the app opens, since closing it by force drops them.
+        val alarm = shadowOf(app.getSystemService(AlarmManager::class.java)).peekNextScheduledAlarm()!!
+        app.getSystemService(AlarmManager::class.java).cancel(alarm.operation!!)
+        eventually(1) { store.loadTimers().size }
+        val reopened = DayModel(app)
+        assertEquals(listOf<String?>("Reading: time's up"), alarmTitles())
+        reopened.stopTimer(reopened.timers.single().id)
+        assertEquals(emptyList(), alarmTitles())
+    }
+}

@@ -11,12 +11,11 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -33,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,6 +47,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -92,21 +102,36 @@ fun CategoryPalette(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SearchField(query, theme, onChange = { query = it }, onDone = { shown.firstOrNull()?.let { choose(it.id) } })
-        Row(Modifier.height(IntrinsicSize.Min)) {
-            if (groups.size > 1 && !isSearching) {
-                Sidebar(groups, group, theme) {
+        SearchField(
+            query, theme, onChange = { query = it },
+            onDone = { if (isSearching) shown.firstOrNull()?.let { choose(it.id) } },
+            // Escape clears the search, then goes back to Starred, and only then closes what the palette is in.
+            onEscape = {
+                val isTaken = isSearching || groupID != null
+                if (isSearching) query = "" else groupID = null
+                isTaken
+            })
+        var chipsX by remember { mutableFloatStateOf(0f) }
+        Row(
+            // A line between them as tall as the taller, drawn since the chips can't say how tall they'll be ahead.
+            Modifier.drawBehind {
+                if (groups.size <= 1) return@drawBehind
+                val x = chipsX - 11.dp.toPx()
+                drawRect(theme.text.copy(alpha = 0.1f), Offset(x, 0f), Size(1.dp.toPx(), size.height))
+            },
+            horizontalArrangement = Arrangement.spacedBy(21.dp),
+        ) {
+            if (groups.size > 1) {
+                Sidebar(groups, group, isLit = !isSearching, theme) {
                     query = ""
                     groupID = it?.id
                 }
-                Box(
-                    Modifier
-                        .padding(horizontal = 10.dp)
-                        .width(1.dp)
-                        .fillMaxHeight()
-                        .background(theme.text.copy(alpha = 0.1f)))
             }
-            Column(Modifier.weight(1f)) {
+            Column(
+                Modifier
+                    .weight(1f)
+                    .onPlaced { chipsX = it.positionInParent().x },
+            ) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -133,7 +158,9 @@ fun CategoryPalette(
 }
 
 @Composable
-private fun SearchField(query: String, theme: MoodTheme, onChange: (String) -> Unit, onDone: () -> Unit) {
+private fun SearchField(
+    query: String, theme: MoodTheme, onChange: (String) -> Unit, onDone: () -> Unit, onEscape: () -> Boolean,
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -144,36 +171,52 @@ private fun SearchField(query: String, theme: MoodTheme, onChange: (String) -> U
     ) {
         Icon(Icons.Rounded.Search, null, tint = theme.secondaryText, modifier = Modifier.size(16.dp))
         Box(Modifier.weight(1f)) {
-            if (query.isEmpty()) Text("Find an activity", color = theme.secondaryText, fontSize = 14.sp)
+            if (query.isEmpty()) {
+                Text(
+                    "Find an activity", Modifier.clearAndSetSemantics {}, color = theme.secondaryText,
+                    fontSize = 14.sp)
+            }
             BasicTextField(
                 query, onChange,
                 singleLine = true,
                 textStyle = TextStyle(color = theme.text, fontSize = 14.sp),
                 cursorBrush = SolidColor(theme.text),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { onDone() }),
-                modifier = Modifier.fillMaxWidth())
+                keyboardActions = KeyboardActions(onDone = {
+                    onDone()
+                    defaultKeyboardAction(ImeAction.Done)
+                }),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { contentDescription = "Find an activity" }
+                    .onPreviewKeyEvent { it.key == Key.Escape && it.type == KeyEventType.KeyDown && onEscape() })
         }
         if (query.isNotEmpty()) {
             Icon(
                 Icons.Rounded.Cancel, "Clear search", tint = theme.secondaryText,
                 modifier = Modifier
-                    .size(16.dp)
-                    .clickable { onChange("") })
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button) { onChange("") }
+                    .padding(3.dp)
+                    .size(16.dp))
         }
     }
 }
 
-/** Starred, then each group by its color. The one shown is lit in its color. */
+/** Starred, then each group by its color. The one shown is lit in its color, and none is while searching, as search
+ *  looks through them all. */
 @Composable
-private fun Sidebar(groups: List<CategoryGroup>, picked: CategoryGroup?, theme: MoodTheme, pick: (CategoryGroup?) -> Unit) {
+private fun Sidebar(
+    groups: List<CategoryGroup>, picked: CategoryGroup?, isLit: Boolean, theme: MoodTheme,
+    pick: (CategoryGroup?) -> Unit,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(1.dp), modifier = Modifier.width(IntrinsicSize.Max)) {
-        SidebarRow("Starred", theme.text, picked == null, theme, onClick = { pick(null) }) {
+        SidebarRow("Starred", theme.text, isLit && picked == null, theme, onClick = { pick(null) }) {
             Icon(Icons.Rounded.Star, null, tint = theme.secondaryText, modifier = Modifier.size(11.dp))
         }
         for (group in groups) {
             val color = theme.grade(group.color).toColor()
-            SidebarRow(group.name, color, group.id == picked?.id, theme, onClick = { pick(group) }) {
+            SidebarRow(group.name, color, isLit && group.id == picked?.id, theme, onClick = { pick(group) }) {
                 Box(
                     Modifier
                         .size(9.dp)
@@ -194,7 +237,7 @@ private fun SidebarRow(
             .fillMaxWidth()
             .clip(RoundedCornerShape(5.dp))
             .background(tint.copy(alpha = if (isLit) 0.22f else 0f))
-            .clickable(onClick = onClick)
+            .selectable(isLit, role = Role.Tab, onClick = onClick)
             .padding(horizontal = 6.dp, vertical = 5.dp),
     ) {
         Box(Modifier.width(11.dp), contentAlignment = Alignment.Center) { mark() }

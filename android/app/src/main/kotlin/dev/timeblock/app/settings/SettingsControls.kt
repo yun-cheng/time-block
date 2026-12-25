@@ -53,6 +53,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -302,13 +304,15 @@ internal fun ButtonRow(text: String, icon: ImageVector, modifier: Modifier = Mod
     }
 }
 
-/** A line of text to type in, with a button that clears it. Escape clears it too, before it closes a dialog. */
+/** A line of text to type in, with a button that clears it to type another. Escape clears it too, before it
+ *  closes a dialog. */
 @Composable
 internal fun ClearableField(
     text: String, onChange: (String) -> Unit, title: String, modifier: Modifier = Modifier, prompt: String = title,
     isSearch: Boolean = false, onBlur: () -> Unit = {}, onDone: () -> Unit,
 ) {
     var isFocused by remember { mutableStateOf(false) }
+    val focus = remember { FocusRequester() }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -343,6 +347,7 @@ internal fun ClearableField(
             },
             modifier = Modifier
                 .weight(1f)
+                .focusRequester(focus)
                 .semantics { contentDescription = title }
                 .onFocusChanged {
                     if (isFocused && !it.isFocused) onBlur()
@@ -354,7 +359,10 @@ internal fun ClearableField(
                     clears
                 })
         if (text.isNotEmpty()) {
-            IconButton({ onChange("") }) {
+            IconButton({
+                onChange("")
+                focus.requestFocus()
+            }) {
                 Icon(
                     Icons.Rounded.Cancel, if (isSearch) "Clear search" else "Clear",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))

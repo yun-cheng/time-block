@@ -140,6 +140,8 @@ class DayModel(application: Application) : AndroidViewModel(application) {
         planDayIfNeeded()
         keepTodaysSchedule()
         planReminders()
+        // Closed by force, the app loses its alarms.
+        for (timer in timers) setAlarm(timer)
         changed()
     }
 
@@ -156,13 +158,17 @@ class DayModel(application: Application) : AndroidViewModel(application) {
         val scheduleChanged = value.schedule(dayLog.day) != old.schedule(dayLog.day)
         // Block indexes count from wake time, so a selection would point at other times.
         if (scheduleChanged && shownDay >= dayLog.day) select(null)
+        val day = dayLog.day
         loadDayIfNeeded()
         // A shift that's there already is over, so changing the schedule later doesn't start it again.
         savedSettings = savedSettings.endingSleepShiftIfDone(dayLog.day)
         saveSettings()
         // Templates are clock times: moving the wake time moves their blocks too. Whether one notifies moves none, and
         // laying them out again would bring back blocks of it cleared, and take away undo.
-        if (layouts(savedSettings.templates) != layouts(old.templates) || scheduleChanged) replan()
+        if (layouts(savedSettings.templates) != layouts(old.templates) || scheduleChanged) {
+            // A later wake time can put you back on the day before, which was lived on the old one and keeps it.
+            replan(isTodayToo = dayLog.day >= day)
+        }
         planReminders()
         changed()
     }
@@ -361,8 +367,11 @@ class DayModel(application: Application) : AndroidViewModel(application) {
         val timer = LiveTimer(
             categoryID = categoryID, countdown = countdownMinutes?.let { it * 60.0 }, startedAt = now)
         put(timers + timer)
-        alarms.set(timer, settings.categories.firstOrNull { it.id == categoryID }?.name ?: categoryID, now)
+        setAlarm(timer)
     }
+
+    private fun setAlarm(timer: LiveTimer) = alarms.set(
+        timer, settings.categories.firstOrNull { it.id == timer.categoryID }?.name ?: timer.categoryID, now)
 
     /** Stops a timer, logging what it ran. */
     fun stopTimer(id: String) {
@@ -482,12 +491,14 @@ class DayModel(application: Application) : AndroidViewModel(application) {
         val day = settings.dayID(at)
         if (day == dayLog.day) return
         now = at
+        // Back on the day before, as when flying west or waking later, that day keeps the schedule it was lived on.
+        val isBack = day < dayLog.day
         dayLog = saved(day)
         if (otherLog == null) select(null)
         // The day you went ahead to has come.
         if (otherLog?.day == day) otherLog = null
         planDayIfNeeded()
-        keepTodaysSchedule()
+        if (!isBack) keepTodaysSchedule()
         val ended = savedSettings.endingSleepShiftIfDone(day)
         if (ended != savedSettings) {
             savedSettings = ended
@@ -515,15 +526,18 @@ class DayModel(application: Application) : AndroidViewModel(application) {
     /** The templates as far as where their blocks go: all of each but whether it notifies. */
     private fun layouts(templates: List<Template>): List<Template> = templates.map { it.copy(notifies = false) }
 
-    /** Lays changed templates out again over the blocks still to come, today's and those of the days ahead already
-     *  planned; what's already happened stays. Edits from before can't be undone after it: putting their logs back
-     *  would take the new plan away too. */
-    private fun replan() {
+    /** Lays changed templates out again over the blocks still to come, today's when [isTodayToo] and those of the days
+     *  ahead already planned; what's already happened stays. Edits from before can't be undone after it: putting their
+     *  logs back would take the new plan away too. */
+    private fun replan(isTodayToo: Boolean) {
         undoStack.clear()
         redoStack.clear()
-        dayLog = dayLog.plan(settings.templates, firstBlockToCome, schedule, settings.categories)
-        save(dayLog)
-        for (day in store.savedDays().filter { it > dayLog.day }) {
+        if (isTodayToo) {
+            dayLog = dayLog.plan(settings.templates, firstBlockToCome, schedule, settings.categories)
+            save(dayLog)
+        }
+        // With those still being saved, such as the day just gone back from.
+        for (day in (store.savedDays() + unsaved.keys).distinct().filter { it > dayLog.day }) {
             val log = saved(day)
             if (log.isPlanned) save(log.plan(settings.templates, 0, schedule(log), settings.categories))
         }

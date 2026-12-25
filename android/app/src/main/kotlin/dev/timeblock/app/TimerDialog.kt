@@ -14,14 +14,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Label
@@ -53,32 +49,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import dev.timeblock.app.settings.LocalTypedNumber
+import dev.timeblock.app.settings.NumberPicker
+import dev.timeblock.app.settings.blockMinutes
+import dev.timeblock.app.settings.takesTyped
 import dev.timeblock.core.CountdownLength
-import dev.timeblock.core.Schedule
 import dev.timeblock.shared.DayModel
 import dev.timeblock.shared.MoodTheme
 import dev.timeblock.shared.symbolIcon
@@ -113,9 +97,11 @@ fun TimerDialog(model: DayModel, theme: MoodTheme, onDismiss: () -> Unit) {
 
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
         val shape = RoundedCornerShape(14.dp)
+        val typedNumber = LocalTypedNumber.current
         Column(
             verticalArrangement = Arrangement.spacedBy(14.dp),
             modifier = Modifier
+                .takesTyped(typedNumber)
                 .safeDrawingPadding()
                 .padding(16.dp)
                 .widthIn(max = 460.dp)
@@ -176,6 +162,7 @@ private fun TimedActivitySheet(
     ) {
         Box(
             Modifier
+                .sheetKeys(onDismiss)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp)
                 .padding(bottom = 18.dp)
@@ -227,76 +214,10 @@ private fun LengthFields(length: Int, theme: MoodTheme, set: (Int) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        NumberPicker("Hours", "h", length / 60, 0..CountdownLength.LONGEST / 60, 1, theme) { set(it * 60 + length % 60) }
-        NumberPicker("Minutes", "min", length % 60, 0..59, Schedule.BLOCK_MINUTES, theme) { set(length / 60 * 60 + it) }
+        val hours = 0..CountdownLength.LONGEST / 60
+        NumberPicker("Hours", length / 60, hours, hours.toList(), unit = "h") { set(it * 60 + length % 60) }
+        NumberPicker("Minutes", length % 60, 0..59, blockMinutes, unit = "min") { set(length / 60 * 60 + it) }
         Text("${CountdownLength.blocks(length)} blocks", color = theme.secondaryText, fontSize = 12.sp)
-    }
-}
-
-/** A number in a box, to type or to pick from the list the arrow at its end opens, every [step] of [range]. The up and
- *  down keys step it. */
-@Composable
-private fun NumberPicker(
-    title: String, unit: String, value: Int, range: IntRange, step: Int, theme: MoodTheme, set: (Int) -> Unit,
-) {
-    var text by remember { mutableStateOf("$value") }
-    var isFocused by remember { mutableStateOf(false) }
-    var showsList by remember { mutableStateOf(false) }
-    val focusManager = LocalFocusManager.current
-    // What's typed stays as it is until it's out of range or done with.
-    LaunchedEffect(value, isFocused) { if (!isFocused || text.toIntOrNull() != value) text = "$value" }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.background(theme.text.copy(alpha = 0.07f), RoundedCornerShape(8.dp)),
-    ) {
-        BasicTextField(
-            text,
-            { typed ->
-                text = typed.filter { it.isDigit() }.take(2)
-                text.toIntOrNull()?.let { set(it.coerceIn(range)) }
-            },
-            singleLine = true,
-            textStyle = TextStyle(
-                color = theme.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End),
-            cursorBrush = SolidColor(theme.text),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-            modifier = Modifier
-                .semantics { contentDescription = title }
-                .onFocusChanged { isFocused = it.isFocused }
-                .onPreviewKeyEvent { event ->
-                    val by = when (event.key) {
-                        Key.DirectionUp -> step
-                        Key.DirectionDown -> -step
-                        else -> return@onPreviewKeyEvent false
-                    }
-                    if (event.type == KeyEventType.KeyDown) set((value + by).coerceIn(range))
-                    true
-                }
-                .padding(start = 8.dp, top = 8.dp, bottom = 8.dp)
-                .width(34.dp * LocalDensity.current.fontScale))
-        Text(unit, color = theme.secondaryText, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp))
-        Box {
-            Icon(
-                Icons.Rounded.ExpandMore, "Pick the ${title.lowercase()}", tint = theme.secondaryText,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { showsList = true }
-                    .padding(horizontal = 6.dp, vertical = 10.dp)
-                    .size(20.dp))
-            DropdownMenu(showsList, onDismissRequest = { showsList = false }) {
-                for (number in range step step) {
-                    DropdownMenuItem(
-                        text = {
-                            Text("$number", fontWeight = if (number == value) FontWeight.Bold else FontWeight.Normal)
-                        },
-                        onClick = {
-                            showsList = false
-                            set(number)
-                        })
-                }
-            }
-        }
     }
 }
 

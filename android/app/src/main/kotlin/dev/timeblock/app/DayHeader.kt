@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -166,7 +167,8 @@ private fun DayButton(
 fun Header(model: DayModel, snapshot: DaySnapshot, theme: MoodTheme, time: State<Double>) {
     val status = snapshot.status
     FlowRow(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-        Column {
+        // Said as one: "78 /192 blocks left".
+        Column(Modifier.semantics(mergeDescendants = true) {}) {
             if (model.isShowingToday) {
                 Counter(status.blocksLeft, status.schedule.awakeBlocks, theme, time)
                 Caption(MoodCopy.caption(snapshot.mood), theme)
@@ -243,7 +245,7 @@ private fun Caption(text: String, theme: MoodTheme) {
 
 @Composable
 private fun Stat(value: String, label: String, theme: MoodTheme, color: Color = theme.text) {
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(value, color = color, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.alignByBaseline())
         Text(label, color = theme.secondaryText, fontSize = 12.sp, modifier = Modifier.alignByBaseline())
     }

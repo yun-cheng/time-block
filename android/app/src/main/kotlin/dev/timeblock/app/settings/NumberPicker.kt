@@ -3,6 +3,8 @@ package dev.timeblock.app.settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -40,6 +42,8 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -53,13 +57,21 @@ import androidx.compose.ui.unit.dp
 import dev.timeblock.core.Schedule
 import kotlin.math.abs
 
-/** Takes in the number being typed, if one is. A tap elsewhere doesn't leave a field on a touch screen, so the settings
- *  call it as each tap starts: Start Shift has the minutes you typed just before it. */
+/** Takes in the number being typed, if one is. A tap elsewhere doesn't leave a field on a touch screen, so what's
+ *  around the fields [takesTyped] numbers as each tap starts: Start Shift has the minutes you typed just before it. */
 internal class TypedNumber {
     var commit: (() -> Unit)? = null
 }
 
 internal val LocalTypedNumber = staticCompositionLocalOf { TypedNumber() }
+
+/** Has a number being typed go in before whatever is tapped next does its work. */
+internal fun Modifier.takesTyped(number: TypedNumber): Modifier = pointerInput(number) {
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        number.commit?.invoke()
+    }
+}
 
 /**
  * A number typed, stepped with the arrow keys, or picked from the dropdown beside it: an hour or minutes of a time or a
@@ -253,4 +265,4 @@ internal fun TimeField(title: String, minute: Int, onChange: (Int) -> Unit) {
 }
 
 /** The minutes blocks start at: 0, 5, … 55. */
-private val blockMinutes = (0 until 60 step Schedule.BLOCK_MINUTES).toList()
+internal val blockMinutes = (0 until 60 step Schedule.BLOCK_MINUTES).toList()

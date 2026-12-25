@@ -52,6 +52,7 @@ class WidgetDrawingTest {
         assertEquals(WidgetFamily.SMALL, WidgetFamily.of(170f, 170f))
         assertEquals(WidgetFamily.SMALL, WidgetFamily.of(170f, 400f))
         assertEquals(WidgetFamily.MEDIUM, WidgetFamily.of(364f, 170f))
+        assertEquals(WidgetFamily.MEDIUM, WidgetFamily.of(361f, 235f))
         assertEquals(WidgetFamily.LARGE, WidgetFamily.of(364f, 382f))
     }
 
