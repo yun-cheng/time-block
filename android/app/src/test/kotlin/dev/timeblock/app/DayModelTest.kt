@@ -319,6 +319,7 @@ class DayModelTest {
 
     // Alarms
 
+    @Suppress("DEPRECATION")
     @Test
     fun alarmsAreSetForWhatsComing() {
         val model = model(lunch.copy(notifies = true))
@@ -339,7 +340,13 @@ class DayModelTest {
         model.startTimer("reading")
         assertEquals(listOf<String?>("Reading: time's up"), alarmTitles())
         assertNotEquals(0L, alarms.first().triggerAtMs)
-        model.stopTimer(model.timers.single().id)
+        // Set again when the app opens, since closing it by force drops them.
+        val alarm = shadowOf(app.getSystemService(AlarmManager::class.java)).peekNextScheduledAlarm()!!
+        app.getSystemService(AlarmManager::class.java).cancel(alarm.operation!!)
+        eventually(1) { store.loadTimers().size }
+        val reopened = DayModel(app)
+        assertEquals(listOf<String?>("Reading: time's up"), alarmTitles())
+        reopened.stopTimer(reopened.timers.single().id)
         assertEquals(emptyList(), alarmTitles())
     }
 }

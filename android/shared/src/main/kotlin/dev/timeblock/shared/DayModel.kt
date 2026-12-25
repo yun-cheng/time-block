@@ -140,6 +140,8 @@ class DayModel(application: Application) : AndroidViewModel(application) {
         planDayIfNeeded()
         keepTodaysSchedule()
         planReminders()
+        // Closed by force, the app loses its alarms.
+        for (timer in timers) setAlarm(timer)
         changed()
     }
 
@@ -361,8 +363,11 @@ class DayModel(application: Application) : AndroidViewModel(application) {
         val timer = LiveTimer(
             categoryID = categoryID, countdown = countdownMinutes?.let { it * 60.0 }, startedAt = now)
         put(timers + timer)
-        alarms.set(timer, settings.categories.firstOrNull { it.id == categoryID }?.name ?: categoryID, now)
+        setAlarm(timer)
     }
+
+    private fun setAlarm(timer: LiveTimer) = alarms.set(
+        timer, settings.categories.firstOrNull { it.id == timer.categoryID }?.name ?: timer.categoryID, now)
 
     /** Stops a timer, logging what it ran. */
     fun stopTimer(id: String) {
