@@ -8,13 +8,14 @@ public struct Schedule: Hashable, Codable, Sendable {
     public var wakeMinute: Int
     /// A bedtime at or before `wakeMinute` is read as after midnight (e.g. 01:00).
     public var bedMinute: Int
-    /// Clock times before this still belong to the previous day, so 01:30 counts as "tonight", not tomorrow.
+    /// Clock times before this still belong to the previous day, so 01:30 counts as "tonight", not tomorrow. Two hours
+    /// before waking, or at a bedtime later than that, so every block of the day comes before the next.
     public var rolloverMinute: Int
 
     public init(wakeMinute: Int, bedMinute: Int, rolloverMinute: Int? = nil) {
         self.wakeMinute = wakeMinute
         self.bedMinute = bedMinute
-        self.rolloverMinute = rolloverMinute ?? max(0, wakeMinute - 120)
+        self.rolloverMinute = rolloverMinute ?? max(0, wakeMinute - 120, bedMinute <= wakeMinute ? bedMinute : 0)
     }
 
     /// Snaps a time picker edit to a block boundary. Time pickers step minutes by one, so a ±1 minute change
