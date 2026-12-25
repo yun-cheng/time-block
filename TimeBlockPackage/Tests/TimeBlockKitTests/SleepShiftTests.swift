@@ -165,6 +165,18 @@ struct SleepShiftTests {
         #expect(soon.startDay == "2026-10-27")
     }
 
+    @Test func theNightRunsOnUntilTheNextMorningsRollover() {
+        // From 07:00–23:00 to 09:00–01:00: the 27th rolls over at 05:30, half an hour later than the 26th would.
+        let shift = SleepShift(from: target, startDay: "2026-10-26")
+        let settings = AppSettings(schedule: late, sleepShift: shift)
+        let date = calendar.date(from: DateComponents(year: 2026, month: 10, day: 27, hour: 5, minute: 15))!
+        #expect(settings.dayID(for: date, calendar: calendar) == "2026-10-26")
+        let snapshot = settings.snapshot(at: date, log: DayLog(day: "2026-10-26", wakeMinute: 7 * 60), calendar: calendar)
+        // Bedtime was 23:30, and 05:15 is still the night past it.
+        #expect(snapshot.status.nowMinute == 29 * 60 + 15)
+        #expect(snapshot.status.blocksLeft == -70)
+    }
+
     @Test func eitherEndCanLeadAndTheOtherFollowOrStay() {
         #expect(late.moving(.bed, to: 23 * 60, keepsSleep: true) == target)
         #expect(late.moving(.wake, to: 7 * 60, keepsSleep: true) == target)
