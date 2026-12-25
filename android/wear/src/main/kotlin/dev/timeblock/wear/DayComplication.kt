@@ -29,7 +29,7 @@ class DayComplication : ComplicationDataSourceService() {
         val now = data(store.snapshot(), request.complicationType)
         if (now == null) return listener.onComplicationData(null)
         val entries = BlockClock.boundaries(Instant.now(), BLOCKS_AHEAD).zipWithNext().mapNotNull { (start, end) ->
-            data(store.snapshot(start), request.complicationType)?.let { TimelineEntry(TimeInterval(start, end), it) }
+            data(store.snapshotInBlock(start), request.complicationType)?.let { TimelineEntry(TimeInterval(start, end), it) }
         }
         listener.onComplicationDataTimeline(ComplicationDataTimeline(now, entries))
     }

@@ -63,7 +63,9 @@ fun ActivityList(
             }
         }
         item {
-            RowButton(query.ifEmpty { "Find an activity" }, theme, Icons.Rounded.Search, theme.secondaryText) { search() }
+            RowButton(
+                query.ifEmpty { "Find an activity" }, theme, Icons.Rounded.Search, theme.secondaryText,
+                onClick = search)
         }
         if (query.isNotEmpty()) {
             val found = ActivitySearch.results(query, categories).take(30)

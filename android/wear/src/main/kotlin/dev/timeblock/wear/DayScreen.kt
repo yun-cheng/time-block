@@ -60,7 +60,6 @@ import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.requestFocusOnHierarchyActive
 import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
 import androidx.wear.compose.foundation.rotary.rotaryScrollable
-import androidx.wear.compose.material3.DatePicker
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.Text
 import dev.timeblock.core.DayID
@@ -171,18 +170,17 @@ private fun Day(model: DayModel, snapshot: DaySnapshot, theme: MoodTheme) {
             model, theme,
             Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 6.dp))
+                // Up where a round screen is as wide as it.
+                .padding(bottom = 26.dp))
     }
     SelectionPage(model, snapshot, theme)
     Page(screen == Screen.TIMERS, theme, { screen = null }) { TimersPage(model, theme) }
     Page(screen == Screen.SETTINGS, theme, { screen = null }) { SettingsPage(model, theme) }
     Page(screen == Screen.CALENDAR, theme, { screen = null }) {
-        DatePicker(
-            initialDate = DayID.date(model.shownDay) ?: LocalDate.now(),
-            onDatePicked = {
-                screen = null
-                model.show(DayID.string(it))
-            })
+        DayPicker(DayID.date(model.shownDay) ?: LocalDate.now(), theme) {
+            screen = null
+            model.show(DayID.string(it))
+        }
     }
 }
 
@@ -211,14 +209,14 @@ private fun UndoToast(model: DayModel, theme: MoodTheme, modifier: Modifier) {
                 model.select(null)
             }
             .semantics { liveRegion = LiveRegionMode.Polite }
-            .heightIn(min = 40.dp)
-            .padding(horizontal = 16.dp),
+            .heightIn(min = 36.dp)
+            .padding(horizontal = 12.dp),
     ) {
         Icon(
             if (isRedo) Icons.AutoMirrored.Rounded.Redo else Icons.AutoMirrored.Rounded.Undo, null, tint = theme.text,
             modifier = Modifier.size(16.dp))
         Text(
-            "${if (isRedo) "Redo" else "Undo"} ${change.name}", color = theme.text, fontSize = 13.sp,
+            "${if (isRedo) "Redo" else "Undo"} ${change.name}", color = theme.text, fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }

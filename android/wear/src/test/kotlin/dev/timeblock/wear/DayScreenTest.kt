@@ -33,11 +33,14 @@ import androidx.core.app.ActivityOptionsCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.wear.input.RemoteInputIntentHelper
 import androidx.wear.watchface.complications.data.ComplicationType
+import dev.timeblock.core.BlockClock
+import dev.timeblock.core.LiveTimer
 import dev.timeblock.core.SampleDay
 import dev.timeblock.core.Schedule
 import dev.timeblock.core.Span
 import dev.timeblock.core.Template
 import dev.timeblock.shared.DayModel
+import dev.timeblock.shared.DayStore
 import dev.timeblock.shared.Tool
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -53,7 +56,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
 
 /** Drives the watch's screens at the size of a round watch. Set WIDGET_RENDERS to a folder to keep pictures of them. */
 @RunWith(RobolectricTestRunner::class)
@@ -416,6 +421,14 @@ class DayScreenTest {
         val complication = Robolectric.setupService(DayComplication::class.java)
         assertNotNull(complication.getPreviewData(ComplicationType.SHORT_TEXT))
         assertNotNull(complication.getPreviewData(ComplicationType.RANGED_VALUE))
+    }
+
+    @Test
+    fun keepsATimerGoingInTheBlocksAhead() {
+        val store = DayStore(application)
+        val noon = LocalDate.now().atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant()
+        store.save(listOf(LiveTimer(categoryID = "work", startedAt = noon.minusSeconds(120))))
+        for (start in BlockClock.boundaries(noon, 3)) assertEquals("Work", nowText(store.snapshotInBlock(start)))
     }
 
     private fun save(name: String) {

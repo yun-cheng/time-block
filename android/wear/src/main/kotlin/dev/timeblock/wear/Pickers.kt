@@ -5,7 +5,9 @@ import android.content.ActivityNotFoundException
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,9 +24,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.wear.compose.material3.DatePicker
+import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.PickerGroup
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.rememberPickerState
@@ -32,6 +37,7 @@ import androidx.wear.input.RemoteInputIntentHelper
 import dev.timeblock.core.CountdownLength
 import dev.timeblock.core.Schedule
 import dev.timeblock.shared.MoodTheme
+import java.time.LocalDate
 import kotlin.math.abs
 
 private const val TEXT_KEY = "text"
@@ -56,6 +62,30 @@ fun rememberTextInput(label: String, onText: (String) -> Unit): () -> Unit {
     }
 }
 
+/** The system's pickers in the day's colors, on one flat color, which their wheels fade into. */
+@Composable
+private fun PickerPage(theme: MoodTheme, content: @Composable () -> Unit) {
+    val button = theme.text.copy(alpha = 0.2f).compositeOver(theme.backgroundBottom)
+    val colors = MaterialTheme.colorScheme.copy(
+        background = theme.backgroundBottom, onBackground = theme.text, onSurface = theme.text,
+        onSurfaceVariant = theme.secondaryText, primary = theme.text, primaryDim = theme.text,
+        onPrimary = theme.backgroundBottom, primaryContainer = button, onPrimaryContainer = theme.text,
+        surfaceContainerLow = button, surfaceContainer = button, surfaceContainerHigh = button,
+        secondary = theme.text, secondaryDim = theme.secondaryText, tertiary = theme.text)
+    MaterialTheme(colorScheme = colors) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(theme.backgroundBottom),
+        ) { content() }
+    }
+}
+
+/** A calendar's day, picked a wheel at a time. */
+@Composable
+fun DayPicker(date: LocalDate, theme: MoodTheme, from: LocalDate? = null, pick: (LocalDate) -> Unit) =
+    PickerPage(theme) { DatePicker(date, pick, minValidDate = from) }
+
 /** One wheel of numbers. */
 class Wheel(val name: String, val values: List<Int>, val text: (Int) -> String = { "%02d".format(it) }) {
     /** Where the number nearest [value] is. */
@@ -72,34 +102,39 @@ private fun WheelPage(
         rememberPickerState(first.values.size, first.index(start.first), first.values.size > 3),
         rememberPickerState(second.values.size, second.index(start.second), second.values.size > 3))
     var turned by remember { mutableIntStateOf(0) }
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(top = 18.dp, bottom = 8.dp),
-    ) {
-        Text(title, color = theme.secondaryText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-        PickerGroup(
-            Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            selectedPickerState = states[turned], autoCenter = false,
+    PickerPage(theme) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = 18.dp, bottom = 8.dp),
         ) {
-            wheels.forEachIndexed { position, wheel ->
-                PickerGroupItem(
-                    states[position], selected = turned == position, onSelected = { turned = position },
-                    modifier = Modifier.size(76.dp, 120.dp),
-                    contentDescription = { "${wheel.name}, ${wheel.text(wheel.values[states[position].selectedOptionIndex])}" },
-                ) { index, isTurned ->
-                    Text(
-                        wheel.text(wheel.values[index]), fontSize = 28.sp, fontWeight = FontWeight.Bold, maxLines = 1,
-                        color = if (isTurned) theme.text else theme.secondaryText)
+            Text(title, color = theme.secondaryText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            PickerGroup(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                selectedPickerState = states[turned], autoCenter = false,
+            ) {
+                wheels.forEachIndexed { position, wheel ->
+                    PickerGroupItem(
+                        states[position], selected = turned == position, onSelected = { turned = position },
+                        modifier = Modifier.size(76.dp, 120.dp),
+                        contentDescription = {
+                            "${wheel.name}, ${wheel.text(wheel.values[states[position].selectedOptionIndex])}"
+                        },
+                    ) { index, isTurned ->
+                        Text(
+                            wheel.text(wheel.values[index]), fontSize = 28.sp, fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            color = if (isTurned) theme.text else theme.secondaryText)
+                    }
                 }
             }
-        }
-        RoundButton(Icons.Rounded.Check, "Done", theme, fill = 0.28f) {
-            done(first.values[states[0].selectedOptionIndex], second.values[states[1].selectedOptionIndex])
+            RoundButton(Icons.Rounded.Check, "Done", theme, fill = 0.28f) {
+                done(first.values[states[0].selectedOptionIndex], second.values[states[1].selectedOptionIndex])
+            }
         }
     }
 }

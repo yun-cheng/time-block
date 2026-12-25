@@ -14,7 +14,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.wear.compose.material3.DatePicker
 import dev.timeblock.core.DayID
 import dev.timeblock.core.Schedule
 import dev.timeblock.core.SleepShift
@@ -172,13 +171,10 @@ private fun ShiftEditor(model: DayModel, theme: MoodTheme, close: () -> Unit) {
     }
     Page(showsCalendar, theme, { showsCalendar = false }) {
         val first = DayID.date(today) ?: LocalDate.now()
-        DatePicker(
-            initialDate = maxOf(DayID.date(day) ?: first, first),
-            onDatePicked = {
-                showsCalendar = false
-                day = DayID.string(it)
-            },
-            minValidDate = first)
+        DayPicker(maxOf(DayID.date(day) ?: first, first), theme, from = first) {
+            showsCalendar = false
+            day = DayID.string(it)
+        }
     }
 }
 
