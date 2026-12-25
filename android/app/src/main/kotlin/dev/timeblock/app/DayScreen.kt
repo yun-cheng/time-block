@@ -2,7 +2,6 @@ package dev.timeblock.app
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.input.key.Key
@@ -208,7 +208,8 @@ private fun DayPane(
             .onGloballyPositioned { bounds = it.boundsInRoot() }
             .onKeyEvent { handleKey(it, model, openActivities) }
             .focusRequester(focus)
-            .focusable()
+            // Not focusable(), which would have a screen reader stop at the day as a whole.
+            .focusTarget()
             // A tap anywhere off the blocks drops the selection.
             .pointerInput(model) {
                 detectTapGestures {
@@ -325,7 +326,7 @@ internal fun Modifier.sheetKeys(close: () -> Unit, onKey: (KeyEvent) -> Boolean 
         true
     }
         .focusRequester(focus)
-        .focusable()
+        .focusTarget()
 }
 
 /** The Mac app's keys, with Ctrl for ⌘: Delete clears the selection, Enter opens its activities, Escape drops it, and
