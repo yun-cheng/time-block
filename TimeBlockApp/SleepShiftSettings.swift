@@ -25,25 +25,22 @@ struct SleepShiftSettings: View {
     private func running(_ shift: SleepShift) -> some View {
         let target = model.settings.schedule
         let today = model.dayLog.day
-        let steps = Self.changes(of: shift, target: target, after: today)
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Image(systemName: "moon.zzz")
                     .foregroundStyle(.secondary)
                     .frame(width: 20)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Heading to \(times(target))")
+                    Text("Heading to \(SleepShiftText.times(target))")
                         .monospacedDigit()
-                    Text(Self.summary(of: shift, target: target, today: model.schedule))
+                    Text(SleepShiftText.summary(of: shift, target: target, today: model.schedule))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
                 }
             }
-            if !steps.isEmpty {
-                let names = steps.map { "\(Self.dayName($0.day, today: today)) \(times($0.schedule))" }
-                // The first few and the last.
-                Text((names.count > 5 ? names.prefix(3) + ["…", names[names.count - 1]] : names[...]).joined(separator: " · "))
+            if let steps = SleepShiftText.steps(of: shift, target: target, after: today) {
+                Text(steps)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
@@ -56,7 +53,7 @@ struct SleepShiftSettings: View {
                     }
                     .help("Keep last night's bedtime tonight and tomorrow's wake time, and take each step a night later")
                 } else {
-                    let next = Self.dayName(shift.nextStepDay(from: today), today: today, on: true)
+                    let next = SleepShiftText.dayName(shift.nextStepDay(from: today), today: today, on: true)
                     Button("Step Tonight") { model.resumeSleepShift(nextStepOn: today) }
                         .help("Take the next step tonight instead of \(next)")
                 }
@@ -67,45 +64,6 @@ struct SleepShiftSettings: View {
             }
         }
     }
-
-    /// "Today 11:30–02:30 · 30 min earlier every day".
-    static func summary(of shift: SleepShift, target: Schedule, today: Schedule) -> String {
-        let wake = SleepShift.distance(from: shift.from.wakeMinute, to: target.wakeMinute)
-        let bed = SleepShift.distance(from: shift.from.bedMinute, to: target.bedMinute)
-        let direction = (abs(bed) >= abs(wake) ? bed : wake) < 0 ? "earlier" : "later"
-        let every = shift.everyDays == 1 ? "every day" : "every \(shift.everyDays) days"
-        return "Today \(times(today)) · \(shift.stepMinutes) min \(direction) \(every)"
-    }
-
-    /// Each day after `today` whose schedule is new, up to the one that's all on `target`.
-    static func changes(of shift: SleepShift, target: Schedule, after today: String) -> [(day: String, schedule: Schedule)] {
-        let days = DayID.days(from: today, to: shift.finishDay(target: target)) ?? 0
-        guard days > 0 else { return [] }
-        var previous = shift.schedule(on: today, target: target)
-        return (1...days).compactMap { offset in
-            guard let day = DayID.adding(offset, to: today) else { return nil }
-            let schedule = shift.schedule(on: day, target: target)
-            defer { previous = schedule }
-            return schedule == previous ? nil : (day, schedule)
-        }
-    }
-
-    /// "Tomorrow", "Thu", or "Thu 5 Nov" a week or more out; "on Thu" with `on`.
-    static func dayName(_ day: String, today: String, on: Bool = false) -> String {
-        let days = DayID.days(from: today, to: day) ?? 0
-        guard let date = DayID.date(day) else { return day }
-        switch days {
-        case ...0: return on ? "today" : "Today"
-        case 1: return on ? "tomorrow" : "Tomorrow"
-        case 2..<7: return (on ? "on " : "") + date.formatted(.dateTime.weekday(.abbreviated))
-        default: return (on ? "on " : "") + date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
-        }
-    }
-}
-
-/// "07:00–23:00".
-private func times(_ schedule: Schedule) -> String {
-    "\(Schedule.clockText(schedule.wakeMinute))–\(Schedule.clockText(schedule.bedMinute))"
 }
 
 /// Sets up a shift, or changes the one under way from tonight on: the bedtime or wake time to get to, how big and
@@ -160,7 +118,7 @@ private struct SleepShiftEditor: View {
         let target = from.moving(end, to: minute, keepsSleep: keepsSleep)
         let shift = shift(from: from, target: target, timing: timing)
         let today = model.dayLog.day
-        let isLate = (DayID.days(from: today, to: shift.startDay) ?? 0) < 0
+        let isLate = SleepShiftText.isLate(shift, today: today)
         VStack(alignment: .leading, spacing: 10) {
             Picker("Move", selection: $end) {
                 Text("Bedtime").tag(Schedule.End.bed)
@@ -193,7 +151,7 @@ private struct SleepShiftEditor: View {
                 date = DayID.date(day) ?? date
             }
             ShiftDayPicker(title: timing == .start ? "Starts" : "There by", date: $date, today: today)
-            Text(preview(shift, target: target, isLate: isLate))
+            Text(SleepShiftText.preview(shift, target: target, today: today))
                 .font(.caption)
                 .foregroundStyle(isLate ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
                 .monospacedDigit()
@@ -220,38 +178,6 @@ private struct SleepShiftEditor: View {
             SleepShift(
                 from: from, finishingOn: day, target: target, stepMinutes: stepMinutes, everyDays: everyDays,
                 leads: end)
-        }
-    }
-
-    /// "4 steps: 00:30, 00:00, 23:30, 23:00, there on Fri." or, by a day, "… from tonight."
-    private func preview(_ shift: SleepShift, target: Schedule, isLate: Bool) -> String {
-        let count = shift.stepCount(to: target)
-        let today = model.dayLog.day
-        guard count > 0 else { return "That's your \(end == .bed ? "bedtime" : "wake time") already." }
-        if isLate {
-            let soonest = SleepShift(
-                from: shift.from, startDay: today, stepMinutes: shift.stepMinutes, everyDays: shift.everyDays)
-            let finish = SleepShiftSettings.dayName(soonest.finishDay(target: target), today: today, on: true)
-            let steps = "\(count) \(count == 1 ? "step" : "steps")"
-            return "\(steps) from tonight gets you there \(finish) at the soonest. Take bigger steps or pick a later day."
-        }
-        let moved = (1...count).map { step in
-            let schedule = shift.schedule(afterSteps: step, target: target)
-            return Schedule.clockText(end == .bed ? schedule.bedMinute : schedule.wakeMinute)
-        }
-        let shown = moved.count > 6 ? moved.prefix(5) + ["…", moved[moved.count - 1]] : moved[...]
-        let steps = "\(count) \(count == 1 ? "step" : "steps"): \(shown.joined(separator: ", "))"
-        switch timing {
-        case .start:
-            return "\(steps), there \(SleepShiftSettings.dayName(shift.finishDay(target: target), today: today, on: true))."
-        case .finish:
-            let start = SleepShiftSettings.dayName(shift.startDay, today: today)
-            let night = switch start {
-            case "Today": "tonight"
-            case "Tomorrow": "tomorrow night"
-            default: "\(start) night"
-            }
-            return "\(steps), from \(night)."
         }
     }
 }

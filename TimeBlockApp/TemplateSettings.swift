@@ -43,7 +43,7 @@ struct TemplateSettings: View {
                                         .help("Notifies when it starts")
                                 }
                             }
-                            Text(Self.subtitle(
+                            Text(RoutineText.subtitle(
                                 of: template, categories: categories, today: model.dayLog, schedule: model.schedule))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
@@ -92,51 +92,6 @@ struct TemplateSettings: View {
             guard let index = model.settings.templates.firstIndex(where: { $0.id == changed.id }) else { return }
             model.settings.templates[index] = changed
         }
-    }
-
-    /// "12:00–12:30 · Weekdays", "07:30–08:00 · 30m after waking · Every day", or "10:15–10:30, 18:15–18:30 · 15m
-    /// after Gym · Weekdays", with `today`'s times: each time after an activity, and none when it isn't on today.
-    static func subtitle(
-        of template: Template, categories: [String: BlockCategory], today: DayLog, schedule: Schedule
-    ) -> String {
-        let starts = template.anchor == .after
-            ? today.ends(of: template).map { template.startMinute(in: schedule, following: $0) }
-            : [template.startMinute(in: schedule)]
-        let times = starts.isEmpty ? nil : starts.map {
-            "\(Schedule.clockText($0))–\(Schedule.clockText($0 + template.length * Schedule.blockMinutes))"
-        }.joined(separator: ", ")
-        let offset = durationText(minutes: template.offset)
-        let anchor: String? = switch template.anchor {
-        case .clock: nil
-        case .wake: "\(offset) after waking"
-        case .bed: "\(offset) before bed"
-        case .after:
-            [template.offset == 0 ? nil : offset, "after",
-             template.afterCategoryID.flatMap { categories[$0]?.name } ?? "an activity"]
-                .compactMap { $0 }.joined(separator: " ")
-        }
-        return [times, anchor, days(template.weekdays)].compactMap { $0 }.joined(separator: " · ")
-    }
-
-    /// "Every day", "Weekdays", "Weekends", "Every day but Sun", or the days themselves: "Mon, Wed, Fri".
-    static func days(_ weekdays: Set<Int>, calendar: Calendar = .current) -> String {
-        switch weekdays {
-        case Template.everyDay: "Every day"
-        case Template.weekdaysOnly: "Weekdays"
-        case Template.weekends: "Weekends"
-        case []: "Never"
-        case _ where weekdays.count == 6:
-            "Every day but \(Template.everyDay.subtracting(weekdays).map { calendar.shortWeekdaySymbols[$0 - 1] }[0])"
-        default:
-            orderedWeekdays(calendar).filter(weekdays.contains)
-                .map { calendar.shortWeekdaySymbols[$0 - 1] }
-                .joined(separator: ", ")
-        }
-    }
-
-    /// The days of the week in the order the calendar shows them, starting on its first weekday.
-    static func orderedWeekdays(_ calendar: Calendar = .current) -> [Int] {
-        (0..<7).map { (calendar.firstWeekday - 1 + $0) % 7 + 1 }
     }
 }
 
@@ -187,7 +142,7 @@ private struct TemplateEditor: View {
             }
             LabeledContent("Repeats") {
                 HStack(spacing: 3) {
-                    ForEach(TemplateSettings.orderedWeekdays(), id: \.self) { weekday in
+                    ForEach(RoutineText.orderedWeekdays(), id: \.self) { weekday in
                         dayButton(weekday)
                     }
                 }
