@@ -304,7 +304,8 @@ internal fun ButtonRow(text: String, icon: ImageVector, modifier: Modifier = Mod
     }
 }
 
-/** A line of text to type in, with a button that clears it to type another. Escape clears it too, before it closes a dialog. */
+/** A line of text to type in, with a button that clears it to type another. Escape clears it too, before it
+ *  closes a dialog. */
 @Composable
 internal fun ClearableField(
     text: String, onChange: (String) -> Unit, title: String, modifier: Modifier = Modifier, prompt: String = title,

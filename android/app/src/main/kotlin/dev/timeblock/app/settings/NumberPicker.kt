@@ -57,8 +57,8 @@ import androidx.compose.ui.unit.dp
 import dev.timeblock.core.Schedule
 import kotlin.math.abs
 
-/** Takes in the number being typed, if one is. A tap elsewhere doesn't leave a field on a touch screen, so what's around
- *  the fields [takesTyped] numbers as each tap starts: Start Shift has the minutes you typed just before it. */
+/** Takes in the number being typed, if one is. A tap elsewhere doesn't leave a field on a touch screen, so what's
+ *  around the fields [takesTyped] numbers as each tap starts: Start Shift has the minutes you typed just before it. */
 internal class TypedNumber {
     var commit: (() -> Unit)? = null
 }
