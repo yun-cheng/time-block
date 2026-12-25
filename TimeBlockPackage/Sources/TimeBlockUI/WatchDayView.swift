@@ -23,11 +23,14 @@ public struct WatchDayView: View {
         VStack(alignment: .leading, spacing: 4) {
             header
             GeometryReader { proxy in
-                let grid = BlockGridView(snapshot: snapshot, theme: theme, animates: animates)
+                let rows = 0..<BlockGridView.rowCount(for: snapshot)
+                let fitted = BlockGridView.fitted(snapshot, rows: rows, in: proxy.size)
+                let grid = BlockGridView(
+                    snapshot: snapshot, theme: theme, animates: animates, blockSize: fitted.blockSize)
                 grid
                     .contentShape(Rectangle())
                     .gesture(SpatialTapGesture().onEnded { tap in
-                        let index = grid.layout(size: proxy.size)
+                        let index = grid.layout(size: fitted.size)
                             .index(at: tap.location, count: snapshot.cells.count, clamped: false)
                         if let index { select(index) }
                     }, including: editor == nil ? .none : .all)
@@ -39,6 +42,7 @@ public struct WatchDayView: View {
                             }
                         }
                     }
+                    .frame(maxWidth: .infinity)
             }
         }
     }
@@ -52,8 +56,22 @@ public struct WatchDayView: View {
         return stretches
     }
 
-    /// What's on now and what the counter counts, or the date of another day.
+    /// What's on now and what the counter counts, or the date of another day. The icon of what's on goes first when
+    /// there's no room for it all.
     private var header: some View {
+        ViewThatFits(in: .horizontal) {
+            headerLine
+            headerLine.labelStyle(.titleOnly)
+        }
+        .font(.system(size: 11, weight: .semibold))
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+        .frame(height: 14)
+        .padding(.horizontal, 4)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var headerLine: some View {
         HStack(spacing: 4) {
             if snapshot.status.isOver || snapshot.status.isAhead {
                 if let date = snapshot.day.flatMap({ DayID.date($0) }) {
@@ -76,12 +94,6 @@ public struct WatchDayView: View {
                     .foregroundStyle(theme.secondaryText)
             }
         }
-        .font(.system(size: 11, weight: .semibold))
-        .lineLimit(1)
-        .minimumScaleFactor(0.6)
-        .frame(height: 14)
-        .padding(.horizontal, 4)
-        .accessibilityElement(children: .combine)
     }
 
     private func select(_ index: Int) {
@@ -328,15 +340,17 @@ public struct WatchSelectionView: View {
                 times(shownRange)
                 description(of: range)
                 GeometryReader { proxy in
+                    let hours = hours(around: shownRange, fitting: proxy.size)
                     BlockGridView(
-                        snapshot: shown, theme: theme, rows: rows(around: shownRange, fitting: proxy.size),
-                        animates: animates, selection: shownRange, selectedLayer: editor.layer.wrappedValue,
+                        snapshot: shown, theme: theme, rows: hours.rows, animates: animates, blockSize: hours.blockSize,
+                        selection: shownRange, selectedLayer: editor.layer.wrappedValue,
                         onDrag: editor.dragged,
                         onResize: editor.resize.map { _ in { editor.resized($0, to: $1) } },
                         onMove: editor.move.map { _ in { editor.moved($0, by: $1) } },
                         onSelectLayer: editor.selectLayer)
                         .withoutLabel()
                         .allowsHitTesting(!isMoving)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .accessibilityHidden(true)
                 }
                 actions(range)
@@ -545,18 +559,18 @@ public struct WatchSelectionView: View {
         }
     }
 
-    /// The hours with the end being moved in them, as many as fit with blocks as wide as the screen allows; more of
-    /// them on the side the selection is.
-    private func rows(around range: Range<Int>, fitting size: CGSize) -> Range<Int> {
+    /// The hours with the end being moved in them, as many as fit with blocks as wide as the screen allows, and how big
+    /// those are; more of the hours on the side the selection is.
+    private func hours(around range: Range<Int>, fitting size: CGSize) -> (rows: Range<Int>, blockSize: CGFloat) {
         let total = BlockGridView.rowCount(for: snapshot)
-        let labels = BlockGridView.contentWidth(of: snapshot, blockSize: 0)
-        let side = (size.width - labels) / (BlockGridView.contentWidth(of: snapshot, blockSize: 1) - labels)
+        let widest = BlockGridView.widestBlock(of: snapshot, across: size.width)
         // A little shorter than the blocks need still counts, as they shrink to fit.
-        let count = max(3, Int(size.height / max(1, side * (1 + GridLayout.gapRatio)) + 0.4))
+        let count = max(3, Int(size.height / (widest * (1 + GridLayout.gapRatio))))
         let slot = (crownMoves == .end ? range.upperBound - 1 : range.lowerBound) + snapshot.status.schedule.gridOffset
         let before = crownMoves == .end ? count / 2 : count / 3
         let start = max(0, min(slot / Schedule.blocksPerHour - before, total - count))
-        return start..<min(total, start + count)
+        let rows = start..<min(total, start + count)
+        return (rows, BlockGridView.fitted(snapshot, rows: rows, in: size).blockSize)
     }
 
     // MARK: The crown
@@ -677,6 +691,31 @@ extension DayEditor {
 }
 
 extension BlockGridView {
+    /// The room a grid of a set size keeps around its blocks, in blocks (see `margin`), for what reaches past them: the
+    /// ring, a selection's knobs, and the crooked blocks past bedtime.
+    private static let roomAround: CGFloat = 0.4
+
+    /// The biggest blocks that fit across `width`.
+    fileprivate static func widestBlock(of snapshot: DaySnapshot, across width: CGFloat) -> CGFloat {
+        let labels = contentWidth(of: snapshot, blockSize: 0)
+        return max(1, (width - labels) / (contentWidth(of: snapshot, blockSize: 1) - labels + 2 * roomAround))
+    }
+
+    /// The biggest blocks that fit `rows` in `size`, and how big the grid of them is.
+    fileprivate static func fitted(
+        _ snapshot: DaySnapshot, rows: Range<Int>, in size: CGSize
+    ) -> (blockSize: CGFloat, size: CGSize) {
+        let gaps = snapshot.grid.rowsAfterGaps(schedule: snapshot.status.schedule, rowCount: rowCount(for: snapshot))
+        let high = { (side: CGFloat) in
+            GridLayout.height(
+                side: side, rows: rows, rowsAfterGaps: gaps, hasHeader: !snapshot.grid.labeledMinutes.isEmpty)
+                + 2 * roomAround * side
+        }
+        let blockSize = max(1, min(widestBlock(of: snapshot, across: size.width), size.height / high(1)))
+        let width = contentWidth(of: snapshot, blockSize: blockSize) + 2 * roomAround * blockSize
+        return (blockSize, CGSize(width: width, height: high(blockSize)))
+    }
+
     /// The grid without the label over its blocks, for a screen that says what they are itself.
     func withoutLabel() -> BlockGridView {
         var grid = self

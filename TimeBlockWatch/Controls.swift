@@ -82,7 +82,7 @@ struct Wheels: View {
         }
         .pickerStyle(.wheel)
         .labelsHidden()
-        .font(.system(size: 20, weight: .semibold, design: .rounded).monospacedDigit())
+        .font(.system(size: isTime ? 20 : 17, weight: .semibold, design: .rounded).monospacedDigit())
         .frame(height: 76)
     }
 
