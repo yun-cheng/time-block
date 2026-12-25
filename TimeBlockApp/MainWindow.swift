@@ -208,7 +208,8 @@ extension MainWindow {
                     }
                     .labelStyle(.iconOnly)
                     .buttonStyle(DayButtonStyle(theme: theme))
-                    .padding(.trailing, -6))
+                    .padding(.trailing, -6)
+                    .touchOverhang(.trailing, around: 27))
             })
     }
 

@@ -87,22 +87,29 @@ public struct TimerList: View {
             Button {
                 controls.stop(timer.id)
             } label: {
-                Image(systemName: "stop.fill")
+                Label("Stop \(name(of: timer))", systemImage: "stop.fill")
+                    .labelStyle(.iconOnly)
                     .frame(width: 16)
+                    .touchTarget()
             }
             .help("Stop")
             Button {
                 deleting = timer
             } label: {
-                Image(systemName: "trash")
+                Label("Delete \(name(of: timer))", systemImage: "trash")
+                    .labelStyle(.iconOnly)
                     .frame(width: 16)
+                    .touchTarget()
             }
             .help("Delete: drop it, leaving what it ran unlogged")
         }
         .buttonStyle(.borderless)
         .foregroundStyle(theme.text)
         .padding(.horizontal, 8)
+        // On iOS the buttons' targets are all the height it needs.
+        #if os(macOS)
         .padding(.vertical, 5)
+        #endif
         .background(RoundedRectangle(cornerRadius: 7).fill(theme.text.opacity(0.07)))
     }
 

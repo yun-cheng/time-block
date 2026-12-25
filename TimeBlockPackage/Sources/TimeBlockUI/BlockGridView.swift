@@ -108,6 +108,15 @@ public struct BlockGridView: View {
     /// grid.
     public static let labelSpace = NamedCoordinateSpace.named("BlockGridView.labelSpace")
 
+    /// The least room between the label, or the button beside it, and the edges of what it may reach across.
+    private static let labelInset: CGFloat = 6
+    /// Between the label and the button beside it, whose room to touch already sets it off on iOS.
+    #if os(iOS)
+    private static let accessorySpacing: CGFloat = 0
+    #else
+    private static let accessorySpacing: CGFloat = 6
+    #endif
+
     public static func rowCount(for snapshot: DaySnapshot) -> Int {
         let slots = snapshot.status.schedule.gridOffset + snapshot.cells.count
         return (slots + Schedule.blocksPerHour - 1) / Schedule.blocksPerHour
@@ -185,7 +194,8 @@ public struct BlockGridView: View {
                                 }
                             }
                         if let range = labeled {
-                            HStack(spacing: 6) {
+                            let bounds = proxy.bounds(of: Self.labelSpace) ?? CGRect(origin: .zero, size: proxy.size)
+                            HStack(spacing: Self.accessorySpacing) {
                                 BlockInfo(
                                     snapshot: snapshot, theme: theme, range: range, layer: labeledLayer,
                                     brush: resizing != nil || moving != nil ? resizableCategory.map(Brush.category) : brush)
@@ -194,11 +204,10 @@ public struct BlockGridView: View {
                                     selectionAccessory
                                 }
                             }
-                            .fixedSize()
+                            .fitted(toWidth: bounds.width - 2 * Self.labelInset)
                             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { infoWidth = $0 }
                             .position(infoPosition(
-                                for: range, layout: layout,
-                                bounds: proxy.bounds(of: Self.labelSpace) ?? CGRect(origin: .zero, size: proxy.size)))
+                                for: range, layout: layout, bounds: bounds.insetBy(dx: Self.labelInset, dy: 0)))
                         }
                     }
                 }
@@ -816,14 +825,15 @@ private struct BlockInfo: View {
             Text(range.count == 1 ? start : "\(start)–\(Schedule.clockText(schedule.clockMinute(ofBlock: range.upperBound)))")
                 .monospacedDigit()
                 .foregroundStyle(theme.text)
+                .fixedSize()
             if let shared {
                 content(of: shared)
             }
             if range.count > 1 {
-                Text(durationText(blocks: range.count)).foregroundStyle(theme.secondaryText)
+                Text(durationText(blocks: range.count)).foregroundStyle(theme.secondaryText).fixedSize()
             }
             if shared != nil, notes.count == 1, let note = notes.first ?? nil {
-                // The label is drawn at its natural size, so a long note is shortened here.
+                // The label is as wide as what it says, up to the day's width, so a long note is shortened here.
                 Text(note.count > 40 ? note.prefix(39) + "…" : note)
                     .italic()
                     .foregroundStyle(theme.text)
@@ -853,6 +863,7 @@ private struct BlockInfo: View {
             }
         }
         .font(.system(size: 11, weight: .semibold))
+        .lineLimit(1)
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
         .background(RoundedRectangle(cornerRadius: 6).fill(theme.backgroundTop).shadow(color: .black.opacity(0.3), radius: 4, y: 1))

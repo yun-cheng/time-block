@@ -205,6 +205,12 @@ public struct DayView: View {
         }
         .font(.system(size: 13, weight: .medium, design: .monospaced))
         .foregroundStyle(theme.secondaryText)
+        #if os(iOS)
+        // Its buttons' targets reach into the room above it, and get narrower with the day, so the line fits another
+        // day's date and Today, and ‹ and › stay put going between days.
+        .padding(.top, -10)
+        .environment(\.touchWidth, min(44, max(28, (contentWidth - 192) / 4)))
+        #endif
     }
 
     /// How big the whole day's counter is, and another day's share in its place, so the blocks stay put going
@@ -321,6 +327,10 @@ public struct DayView: View {
                     Spacer(minLength: 8)
                     controls.timer?(theme)
                 }
+                #if os(iOS)
+                // The button's target reaches into the room around it.
+                .padding(.vertical, -10)
+                #endif
                 timerList(theme: theme)
             }
             StoryBar(snapshot: snapshot, theme: theme)
@@ -420,6 +430,13 @@ public struct DayView: View {
             }
     }
 
+    /// How big the button beside the selection's label is drawn: bigger for a finger.
+    #if os(iOS)
+    private static let activitiesButtonSize: CGFloat = 28
+    #else
+    private static let activitiesButtonSize: CGFloat = 22
+    #endif
+
     /// The button beside the selection's label, which opens the activities for it: a + for empty blocks, the edit
     /// symbol (a pencil on a square) for ones with something logged.
     private func activitiesButton(_ editor: DayEditor, theme: MoodTheme) -> some View {
@@ -427,13 +444,15 @@ public struct DayView: View {
         return Button {
             showsActivities.toggle()
         } label: {
-            Image(systemName: isLogged ? "square.and.pencil" : "plus")
-                .font(.system(size: 11, weight: .bold))
+            Label(isLogged ? "Edit Blocks" : "Log Blocks", systemImage: isLogged ? "square.and.pencil" : "plus")
+                .labelStyle(.iconOnly)
+                .font(.system(size: Self.activitiesButtonSize / 2, weight: .bold))
                 .foregroundStyle(theme.backgroundBottom)
-                .frame(width: 22, height: 22)
+                .frame(width: Self.activitiesButtonSize, height: Self.activitiesButtonSize)
                 .background(Circle().fill(theme.text))
                 .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
                 .contentShape(Circle())
+                .touchTarget()
         }
         .buttonStyle(.plain)
         .help(isLogged ? "Edit the selected blocks (Return)" : "Log the selected blocks (Return)")
