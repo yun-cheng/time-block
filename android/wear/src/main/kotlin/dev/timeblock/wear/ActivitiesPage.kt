@@ -31,8 +31,8 @@ internal fun DayModel.activitySnapshot(): DaySnapshot = settings.snapshot(now, t
 /** What's expanded while the removed activities show; no group has it as its id. */
 private const val REMOVED_ID = "removed"
 
-/** The current view's whole library: each activity opens to star, rename, regroup or remove it, and each group to
- *  rename it. Icons and colors are picked on the phone. */
+/** The current view's whole library: each activity opens to star, rename, regroup or remove it or change its icon, and
+ *  each group to change its name and color. */
 @Composable
 fun ActivitiesPage(model: DayModel, theme: MoodTheme) {
     var expanded by remember { mutableStateOf<String?>(null) }
@@ -103,7 +103,8 @@ fun ActivitiesPage(model: DayModel, theme: MoodTheme) {
     }
 }
 
-/** Stars, renames, regroups or removes an activity. A built-in one can go back to how it came. */
+/** Stars, renames, regroups or removes an activity, or changes its icon (or the color, of a posture). A built-in one
+ *  can go back to how it came. */
 @Composable
 private fun ActivityEditor(model: DayModel, category: BlockCategory, theme: MoodTheme, close: () -> Unit) {
     // Whether it's removed is kept apart from the activity.
@@ -127,7 +128,10 @@ private fun ActivityEditor(model: DayModel, category: BlockCategory, theme: Mood
                     save(category.withGroup(groups.firstOrNull { it.id == id }))
                 }
             }
+        } else {
+            item { ColorRow(category.color, theme) { save(category.copy(color = it)) } }
         }
+        item { IconRow(category.symbol, theme.color(category), theme) { save(category.copy(symbol = it)) } }
         if (model.settings.isEdited(category.id)) {
             // Puts back the built-in name, group and icon.
             item {
@@ -147,7 +151,7 @@ private fun ActivityEditor(model: DayModel, category: BlockCategory, theme: Mood
     }
 }
 
-/** Renames a group. A built-in one can go back to how it came; one of your own can be removed once it's empty. */
+/** Changes a group's name and color. A built-in one can go back to how it came; one of your own can be removed once it's empty. */
 @Composable
 private fun GroupEditor(
     model: DayModel, group: CategoryGroup, canRemove: Boolean, theme: MoodTheme, close: () -> Unit,
@@ -158,6 +162,7 @@ private fun GroupEditor(
     PageList {
         item { Heading(group.name, theme) }
         item { RowButton("Group name", theme, Icons.Rounded.Edit, caption = group.name, onClick = rename) }
+        item { ColorRow(group.color, theme) { model.settings = model.settings.saving(group.copy(color = it)) } }
         if (model.settings.isEdited(group.id)) {
             // Puts back the built-in name and color.
             item {

@@ -9,12 +9,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Circle
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -24,19 +29,30 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material3.DatePicker
+import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.PickerGroup
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.rememberPickerState
 import androidx.wear.input.RemoteInputIntentHelper
+import dev.timeblock.core.CategoryGroup
 import dev.timeblock.core.CountdownLength
+import dev.timeblock.core.RGB
 import dev.timeblock.core.Schedule
+import dev.timeblock.shared.IconCatalog
 import dev.timeblock.shared.MoodTheme
+import dev.timeblock.shared.symbolIcon
+import dev.timeblock.shared.toColor
 import java.time.LocalDate
 import kotlin.math.abs
 
@@ -193,6 +209,87 @@ fun <T> ChoiceRow(name: String, picked: T, options: List<Pair<String, T>>, theme
             }
         }
     }
+}
+
+/** An activity's icon, which opens the ones to pick from, found by voice or keyboard as `IconCatalog` finds them. */
+@Composable
+fun IconRow(symbol: String, color: Color, theme: MoodTheme, choose: (String) -> Unit) {
+    var isOpen by remember { mutableStateOf(false) }
+    RowButton("Icon", theme, symbolIcon(symbol), color) { isOpen = true }
+    Page(isOpen, theme, { isOpen = false }) {
+        var query by remember { mutableStateOf("") }
+        val icons = remember(query) { IconCatalog.results(query) }
+        val search = rememberTextInput("Search icons") { query = it }
+        PageList {
+            item { Heading("Choose Icon", theme) }
+            item {
+                RowButton("Search icons", theme, Icons.Rounded.Search, caption = query.ifEmpty { null }, onClick = search)
+            }
+            if (icons.isEmpty()) item { Caption("No icon named “$query”", theme) }
+            for (row in icons.chunked(4)) {
+                item {
+                    ChipRow(row) { icon ->
+                        Chip(IconCatalog.name(icon), theme, isPicked = icon == symbol, onClick = {
+                            isOpen = false
+                            choose(icon)
+                        }) { Icon(symbolIcon(icon), null, tint = color, modifier = Modifier.size(22.dp)) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A color, which opens the ones to pick from: the groups' own, as there's no color picker on a watch. */
+@Composable
+fun ColorRow(color: RGB, theme: MoodTheme, choose: (RGB) -> Unit) {
+    var isOpen by remember { mutableStateOf(false) }
+    RowButton("Color", theme, Icons.Rounded.Circle, color.toColor()) { isOpen = true }
+    Page(isOpen, theme, { isOpen = false }) {
+        val colors = CategoryGroup.builtIn.map { it.color } + CategoryGroup.ownColors
+        PageList {
+            item { Heading("Color", theme) }
+            for (row in colors.withIndex().chunked(4)) {
+                item {
+                    ChipRow(row) { (index, option) ->
+                        Chip("Color ${index + 1}", theme, isPicked = option == color, onClick = {
+                            isOpen = false
+                            choose(option)
+                        }) {
+                            Box(
+                                Modifier
+                                    .size(24.dp)
+                                    .background(option.toColor(), CircleShape))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A row of a few things to pick from, side by side. */
+@Composable
+private fun <T> ChipRow(options: List<T>, content: @Composable (T) -> Unit) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+        modifier = Modifier.fillMaxWidth(),
+    ) { for (option in options) content(option) }
+}
+
+@Composable
+private fun Chip(
+    name: String, theme: MoodTheme, isPicked: Boolean, onClick: () -> Unit, mark: @Composable () -> Unit,
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(42.dp)
+            .clip(CircleShape)
+            .background(theme.text.copy(alpha = if (isPicked) 0.28f else 0.1f))
+            .selectable(isPicked, role = Role.RadioButton, onClick = onClick)
+            .semantics { contentDescription = name },
+    ) { mark() }
 }
 
 /** Something on or off, which a tap turns over. */

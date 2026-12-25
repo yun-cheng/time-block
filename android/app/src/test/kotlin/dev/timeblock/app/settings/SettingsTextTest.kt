@@ -7,6 +7,7 @@ import dev.timeblock.core.SleepShift
 import dev.timeblock.core.Span
 import dev.timeblock.core.Template
 import dev.timeblock.core.Track
+import dev.timeblock.shared.IconCatalog
 import dev.timeblock.shared.isShiftLate
 import dev.timeblock.shared.orderedWeekdays
 import dev.timeblock.shared.shiftDateText

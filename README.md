@@ -140,8 +140,7 @@ The same day, editing, timers and settings are on each device, laid out for its 
 | Wear OS | the app, a tile and a complication | an emulator, large and round |
 
 A watch does what the phone does, with a few things fitted to it: dates are picked from wheels, colors come from a set
-rather than a color picker, and on Wear OS blocks are moved with the crown rather than dragged, and icons and colors
-are picked on the phone.
+rather than a color picker, and on Wear OS blocks are moved with the crown rather than dragged.
 Next up is a nudge for unlogged time; see the milestones in PLAN.md.
 
 ### Logging

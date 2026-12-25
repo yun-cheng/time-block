@@ -257,29 +257,25 @@ private struct ColorScreen: View {
     }
 }
 
-/// The icons the built-in activities use.
+/// The icons to pick from, searched as `IconCatalog` finds them.
 private struct IconScreen: View {
     let selected: String
     let color: Color
     let choose: (String) -> Void
+    @State private var query = ""
     @Environment(\.dismiss) private var dismiss
 
-    /// Each once, with the first activity that uses it, which says what it is.
-    private static let icons: [(symbol: String, name: String)] = {
-        var seen = Set<String>()
-        return BlockCategory.defaults.filter { seen.insert($0.symbol).inserted }.map { ($0.symbol, $0.name) }
-    }()
-
     var body: some View {
+        let icons = IconCatalog.results(for: query)
         ScrollView {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 36))], spacing: 6) {
-                ForEach(Self.icons, id: \.symbol) { icon in
-                    let isSelected = icon.symbol == selected
+                ForEach(icons, id: \.self) { symbol in
+                    let isSelected = symbol == selected
                     Button {
-                        choose(icon.symbol)
+                        choose(symbol)
                         dismiss()
                     } label: {
-                        Image(systemName: icon.symbol)
+                        Image(systemName: symbol)
                             .font(.system(size: 16))
                             .frame(width: 36, height: 34)
                             .foregroundStyle(isSelected ? Color.white : color)
@@ -287,11 +283,15 @@ private struct IconScreen: View {
                                 RoundedRectangle(cornerRadius: 8).fill(isSelected ? color : .white.opacity(0.08)))
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(icon.name)
+                    .accessibilityLabel(IconCatalog.name(of: symbol))
                     .accessibilityAddTraits(isSelected ? .isSelected : [])
                 }
             }
+            if icons.isEmpty {
+                Text("No icon named “\(query)”").foregroundStyle(.secondary)
+            }
         }
+        .searchable(text: $query, prompt: "Search icons")
         .navigationTitle("Choose Icon")
     }
 }

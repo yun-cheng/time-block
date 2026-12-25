@@ -1,22 +1,21 @@
-package dev.timeblock.app.settings
+package dev.timeblock.shared
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Circle
 import dev.timeblock.core.BlockCategories
-import dev.timeblock.shared.symbolIcon
 import java.text.Normalizer
 
 /**
  * The icons the built-in activities use, found by the icon's own name ("fork.knife") or by the activities that use it
  * ("lunch", "meal"). Any other symbol with a stand-in (see [symbolIcon]) can be typed by its exact name.
  */
-internal object IconCatalog {
-    private class Entry(val symbol: String, val words: Set<String>)
+object IconCatalog {
+    private class Entry(val symbol: String, val name: String, val words: Set<String>)
 
-    /** Each icon once, with the words it can be found by. */
+    /** Each icon once, with the first activity that uses it, which says what it is, and the words it can be found by. */
     private val entries: List<Entry> by lazy {
         BlockCategories.defaults.groupBy { it.symbol }.filterKeys(::hasIcon).map { (symbol, categories) ->
-            Entry(symbol, categories.flatMap { listOf(symbol, it.name) + it.keywords }.flatMap(::words).toSet())
+            Entry(symbol, categories.first().name, categories.flatMap { listOf(symbol, it.name) + it.keywords }.flatMap(::words).toSet())
         }
     }
 
@@ -29,6 +28,9 @@ internal object IconCatalog {
             .map { it.symbol }
         return if (name !in found && hasIcon(name)) listOf(name) + found else found
     }
+
+    /** What [symbol] is said to be: the first activity that uses it, or its own name. */
+    fun name(symbol: String): String = entries.firstOrNull { it.symbol == symbol }?.name ?: symbol
 
     /** Whether [symbol] has an icon of its own here rather than the plain circle. */
     private fun hasIcon(symbol: String): Boolean = symbolIcon(symbol) !== Icons.Rounded.Circle

@@ -54,6 +54,7 @@ import dev.timeblock.core.ActivitySearch
 import dev.timeblock.core.BlockCategory
 import dev.timeblock.core.CategoryGroup
 import dev.timeblock.core.RGB
+import dev.timeblock.shared.IconCatalog
 import dev.timeblock.shared.symbolIcon
 import dev.timeblock.shared.toColor
 

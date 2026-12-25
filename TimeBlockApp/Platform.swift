@@ -32,15 +32,6 @@ extension RGB {
     }
 }
 
-/// Whether there's an SF Symbol named `name`.
-func symbolExists(_ name: String) -> Bool {
-    #if os(macOS)
-    NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil
-    #else
-    UIImage(systemName: name) != nil
-    #endif
-}
-
 #if os(iOS)
 /// Scrolls the settings to show what it's behind once it's on screen, as the Mac's does.
 struct ScrollIntoView: UIViewRepresentable {

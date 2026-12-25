@@ -36,6 +36,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.wear.input.RemoteInputIntentHelper
 import androidx.wear.watchface.complications.data.ComplicationType
 import dev.timeblock.core.BlockClock
+import dev.timeblock.core.CategoryGroup
 import dev.timeblock.core.LiveTimer
 import dev.timeblock.core.SampleDay
 import dev.timeblock.core.Schedule
@@ -43,6 +44,7 @@ import dev.timeblock.core.Span
 import dev.timeblock.core.Template
 import dev.timeblock.shared.DayModel
 import dev.timeblock.shared.DayStore
+import dev.timeblock.shared.IconCatalog
 import dev.timeblock.shared.Tool
 import java.io.File
 import java.time.LocalDate
@@ -347,11 +349,30 @@ class DayScreenTest {
         val own = model.settings.customCategories.single()
         assertEquals("Standup", own.name)
         save("activity")
+        tap("Icon")
+        save("icons")
+        heard = "lunch"
+        tap("Search icons")
+        press(IconCatalog.name("fork.knife"))
+        assertEquals("fork.knife", model.settings.customCategories.single().symbol)
         tap("Remove")
         assertTrue(own.id in model.settings.removedCategories)
         tap("Removed")
         tap("Standup")
         assertTrue(model.settings.removedCategories.isEmpty())
+    }
+
+    @Test
+    fun recolorsAGroup() {
+        val model = open()
+        tapOnDay(hasText("Settings"))
+        tap("Activities")
+        tap("Learn")
+        tap("Edit Group")
+        tap("Color")
+        save("colors")
+        press("Color 4")
+        assertEquals(CategoryGroup.builtIn[3].color, model.settings.groups.first { it.name == "Learn" }.color)
     }
 
     @Test
