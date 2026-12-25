@@ -14,8 +14,8 @@ struct LogScreen: View {
         let isLogged = model.selection.map(snapshot.isLogged(anyOf:)) ?? false
         NavigationStack {
             WatchActivityList(
-                snapshot: snapshot, theme: MoodTheme(mood: snapshot.mood, colorScheme: .dark), marked: picked(in: snapshot),
-                toggleFavorite: model.toggleFavorite
+                snapshot: snapshot, theme: MoodTheme(mood: snapshot.mood, colorScheme: .dark),
+                marked: picked(in: snapshot), toggleFavorite: model.toggleFavorite
             ) { id in
                 editor.picked(id)
                 close()

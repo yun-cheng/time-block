@@ -9,7 +9,8 @@ struct RoutineScreen: View {
     @State private var added: String?
 
     var body: some View {
-        let categories = Dictionary(model.settings.categories.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let categories = Dictionary(
+            model.settings.categories.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         List {
             ForEach(model.settings.templates) { template in
                 NavigationLink {
@@ -18,9 +19,11 @@ struct RoutineScreen: View {
                     row(template, categories: categories)
                 }
                 .swipeActions(edge: .trailing) {
-                    Button(template.isEnabled ? "Pause" : "Resume", systemImage: template.isEnabled ? "pause.fill" : "play.fill") {
-                        guard let index = model.settings.templates.firstIndex(where: { $0.id == template.id }) else { return }
-                        model.settings.templates[index].isEnabled.toggle()
+                    let isOn = template.isEnabled
+                    Button(isOn ? "Pause" : "Resume", systemImage: isOn ? "pause.fill" : "play.fill") {
+                        if let index = model.settings.templates.firstIndex(where: { $0.id == template.id }) {
+                            model.settings.templates[index].isEnabled.toggle()
+                        }
                     }
                 }
             }
@@ -48,7 +51,8 @@ struct RoutineScreen: View {
                             .accessibilityLabel("Notifies when it starts")
                     }
                 }
-                Text(RoutineText.subtitle(of: template, categories: categories, today: model.dayLog, schedule: model.schedule))
+                Text(RoutineText.subtitle(
+                    of: template, categories: categories, today: model.dayLog, schedule: model.schedule))
                     .font(.footnote.monospacedDigit())
                     .foregroundStyle(.secondary)
             }
@@ -135,7 +139,8 @@ private struct TemplateScreen: View {
         Binding { template.wrappedValue.anchor } set: {
             let current = template.wrappedValue
             template.wrappedValue.anchor(
-                to: $0, after: current.afterCategoryID, in: model.schedule, following: model.dayLog.ends(of: current).first)
+                to: $0, after: current.afterCategoryID, in: model.schedule,
+                following: model.dayLog.ends(of: current).first)
         }
     }
 }
@@ -151,8 +156,8 @@ private struct ActivityChoice: View {
         // Whatever view the day is in, a routine is an activity; drawn calm, like the settings around it.
         let snapshot = model.settings.snapshot(at: .now, log: model.dayLog, track: .activity)
         WatchActivityList(
-            snapshot: snapshot, theme: MoodTheme(mood: .calm, colorScheme: .dark), marked: Set([current].compactMap { $0 }),
-            toggleFavorite: model.toggleFavorite
+            snapshot: snapshot, theme: MoodTheme(mood: .calm, colorScheme: .dark),
+            marked: Set([current].compactMap { $0 }), toggleFavorite: model.toggleFavorite
         ) { id in
             choose(id)
             dismiss()

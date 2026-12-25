@@ -19,7 +19,8 @@ struct SettingsScreen: View {
                         lengths(none: "None", with: model.settings.windDownMinutes)
                     }
                     ValueLabel(
-                        "Usable blocks", value: "\(schedule.awakeBlocks) · \(durationText(blocks: schedule.awakeBlocks))")
+                        "Usable blocks",
+                        value: "\(schedule.awakeBlocks) · \(durationText(blocks: schedule.awakeBlocks))")
                 } header: {
                     Text("Schedule")
                 } footer: {
@@ -42,7 +43,8 @@ struct SettingsScreen: View {
                         if model.settings.sleepShift == nil {
                             Text("Sleep Shift")
                         } else {
-                            ValueLabel("Sleep Shift", value: "Heading to \(SleepShiftText.times(model.settings.schedule))")
+                            ValueLabel(
+                                "Sleep Shift", value: "Heading to \(SleepShiftText.times(model.settings.schedule))")
                         }
                     }
                     NavigationLink("Routine") { RoutineScreen(model: model) }
@@ -60,7 +62,8 @@ struct SettingsScreen: View {
 
     /// None to 2 hours, a block at a time, and the length set.
     private func lengths(none: String, with current: Int) -> some View {
-        ForEach(Set(Array(stride(from: 0, through: 2 * 60, by: Schedule.blockMinutes)) + [current]).sorted(), id: \.self) {
+        let lengths = Set(Array(stride(from: 0, through: 2 * 60, by: Schedule.blockMinutes)) + [current])
+        return ForEach(lengths.sorted(), id: \.self) {
             Text($0 == 0 ? none : CountdownLength.text($0)).tag($0)
         }
     }

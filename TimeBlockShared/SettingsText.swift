@@ -117,7 +117,8 @@ enum SleepShiftText {
                 from: shift.from, startDay: today, stepMinutes: shift.stepMinutes, everyDays: shift.everyDays)
             let finish = dayName(soonest.finishDay(target: target), today: today, on: true)
             let steps = "\(count) \(count == 1 ? "step" : "steps")"
-            return "\(steps) from tonight gets you there \(finish) at the soonest. Take bigger steps or pick a later day."
+            return "\(steps) from tonight gets you there \(finish) at the soonest. "
+                + "Take bigger steps or pick a later day."
         }
         let moved = (1...count).map { step in
             let schedule = shift.schedule(afterSteps: step, target: target)

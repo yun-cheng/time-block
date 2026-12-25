@@ -37,14 +37,12 @@ struct DayScreen: View {
             TimelineView(.everyMinute) { context in
                 day(model.shownSnapshot(at: context.date))
             }
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(isPresented: isSelecting) {
                 selection
             }
             .confirmationDialog(
-                tappedTimer.map { name(of: $0) } ?? "", isPresented: isPresented($tappedTimer), titleVisibility: .visible,
-                presenting: tappedTimer
+                tappedTimer.map { name(of: $0) } ?? "", isPresented: isPresented($tappedTimer),
+                titleVisibility: .visible, presenting: tappedTimer
             ) { timer in
                 Button("Stop") { model.stopTimer(timer.id) }
                 Button("Delete", role: .destructive) { deleting = timer }
@@ -91,7 +89,8 @@ struct DayScreen: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 WatchDayView(snapshot: snapshot, theme: theme, animates: animates, editor: editor)
-                    .containerRelativeFrame(.vertical)
+                    // Into the room left for the screen's corners, which the blocks are too narrow to reach.
+                    .containerRelativeFrame(.vertical) { height, _ in height + 14 }
                 if model.isShowingToday {
                     timers(theme: theme)
                 }
@@ -100,15 +99,16 @@ struct DayScreen: View {
             }
             .padding(.horizontal, 4)
         }
-        .overlay(alignment: .bottom) { undoToast }
+        .overlay(alignment: .bottom) { undoToast(theme: theme) }
+        .toolbar {
+            // In the corner across from the clock, where it stays as the day scrolls. The blocks get the room.
+            ToolbarItem(placement: .topBarLeading) {
+                WatchCounter(snapshot: snapshot, theme: theme, animates: animates)
+            }
+        }
         .containerBackground(for: .navigation) {
             background(theme)
         }
-    }
-
-    /// The view shown, or the day when it isn't today.
-    private var title: String {
-        model.isShowingToday ? model.settings.track.name : dayTitle
     }
 
     private var dayTitle: String { model.title(of: model.shownDay) }
@@ -148,9 +148,11 @@ struct DayScreen: View {
                     return model.shownSnapshot(at: context.date, moving: range, by: offset, layer: model.selectedLayer)
                 },
                 log: { sheet = .activities }, cleared: { model.selection = nil })
-                .padding(.horizontal, 4)
+                .padding(.horizontal, 6)
+                .padding(.bottom, 6)
+                .ignoresSafeArea(edges: .bottom)
                 // Over the blocks, clear of what's under them to tap.
-                .overlay(alignment: .bottom) { undoToast.padding(.bottom, 38) }
+                .overlay(alignment: .bottom) { undoToast(theme: theme).padding(.bottom, 40) }
                 .containerBackground(for: .navigation) { background(theme) }
         }
     }
@@ -170,11 +172,10 @@ struct DayScreen: View {
                 sheet = .timer
             } label: {
                 Label("Start Timer", systemImage: "stopwatch")
-                    .font(.system(size: 14, weight: .semibold))
                     .frame(maxWidth: .infinity)
             }
         }
-        .controlSize(.small)
+        .buttonStyle(WatchButtonStyle(theme: theme))
     }
 
     private func category(of timer: LiveTimer) -> BlockCategory? {
@@ -189,20 +190,13 @@ struct DayScreen: View {
 
     private func controls(theme: MoodTheme) -> some View {
         VStack(spacing: 6) {
-            HStack(spacing: 6) {
-                ForEach(Track.allCases, id: \.self) { track in
-                    Button {
-                        model.selection = nil
-                        model.settings.track = track
-                    } label: {
-                        Label(track.name, systemImage: track.symbol)
-                            .labelStyle(.titleOnly)
-                            .frame(maxWidth: .infinity)
-                    }
-                    .tint(track == model.settings.track ? theme.text : nil)
-                    .accessibilityAddTraits(track == model.settings.track ? .isSelected : [])
-                }
-            }
+            ChoiceRow(
+                title: "View",
+                selection: Binding { model.settings.track } set: {
+                    model.selection = nil
+                    model.settings.track = $0
+                },
+                options: Track.allCases.map { ($0.name, $0) })
             HStack(spacing: 6) {
                 Button {
                     model.showDay(-1)
@@ -215,7 +209,6 @@ struct DayScreen: View {
                     sheet = .day
                 } label: {
                     Text(dayTitle)
-                        .minimumScaleFactor(0.7)
                         .frame(maxWidth: .infinity)
                 }
                 .accessibilityLabel("Go to a Day")
@@ -255,14 +248,11 @@ struct DayScreen: View {
                 .accessibilityLabel("Settings")
             }
         }
-        .font(.system(size: 13, weight: .semibold))
-        .lineLimit(1)
-        .controlSize(.small)
-        .buttonBorderShape(.capsule)
+        .buttonStyle(WatchButtonStyle(theme: theme))
     }
 
     /// Offers to take back the last change for a few seconds after it, or put back the one just undone.
-    @ViewBuilder private var undoToast: some View {
+    @ViewBuilder private func undoToast(theme: MoodTheme) -> some View {
         let isRedo = model.lastChange?.kind == .undone
         if showsUndoToast, let title = isRedo ? redoTitle : undoTitle {
             Button {

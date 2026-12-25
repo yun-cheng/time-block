@@ -22,13 +22,16 @@ struct TimerScreen: View {
                 close()
             } header: {
                 Section {
-                    ChoiceRow(title: "Count", selection: countsDown, options: [("Count Down", true), ("Count Up", false)])
+                    ChoiceRow(
+                        title: "Count", selection: countsDown, options: [("Count Down", true), ("Count Up", false)])
                     if let minutes = model.countdownMinutes {
                         presets(minutes)
                         NavigationLink {
                             CountdownLengthScreen(model: model, minutes: Binding { length } set: { setLength($0) })
                         } label: {
-                            ValueLabel("Length", value: "\(CountdownLength.text(minutes)) · \(CountdownLength.blocks(minutes)) blocks")
+                            ValueLabel(
+                                "Length",
+                                value: "\(CountdownLength.text(minutes)) · \(CountdownLength.blocks(minutes)) blocks")
                         }
                     }
                 } footer: {

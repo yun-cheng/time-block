@@ -48,7 +48,11 @@ struct ActivitiesScreen: View {
         .navigationTitle(track == .activity ? "Activities" : "\(track.name) Activities")
         .navigationDestination(isPresented: Binding { added != nil } set: { if !$0 { added = nil } }) {
             if let added {
-                if track == .activity { GroupScreen(model: model, id: added) } else { ActivityEditor(model: model, id: added) }
+                if track == .activity {
+                    GroupScreen(model: model, id: added)
+                } else {
+                    ActivityEditor(model: model, id: added)
+                }
             }
         }
     }
@@ -279,7 +283,8 @@ private struct IconScreen: View {
                             .font(.system(size: 16))
                             .frame(width: 36, height: 34)
                             .foregroundStyle(isSelected ? Color.white : color)
-                            .background(RoundedRectangle(cornerRadius: 8).fill(isSelected ? color : .white.opacity(0.08)))
+                            .background(
+                                RoundedRectangle(cornerRadius: 8).fill(isSelected ? color : .white.opacity(0.08)))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(icon.name)

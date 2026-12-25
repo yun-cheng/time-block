@@ -145,7 +145,9 @@ private struct SleepShiftEditor: View {
     private func shift(from: Schedule, target: Schedule, isByFinishDay: Bool) -> SleepShift {
         let day = DayID.string(from: date)
         return isByFinishDay
-            ? SleepShift(from: from, finishingOn: day, target: target, stepMinutes: stepMinutes, everyDays: everyDays, leads: end)
+            ? SleepShift(
+                from: from, finishingOn: day, target: target, stepMinutes: stepMinutes, everyDays: everyDays,
+                leads: end)
             : SleepShift(from: from, startDay: day, stepMinutes: stepMinutes, everyDays: everyDays, leads: end)
     }
 }

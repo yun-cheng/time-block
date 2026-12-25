@@ -24,7 +24,7 @@ struct ChoiceRow<Value: Hashable>: View {
                         .padding(.horizontal, 4)
                         .frame(maxWidth: .infinity, minHeight: 34)
                         .foregroundStyle(isPicked ? Color.black : Color.primary)
-                        .background(Capsule().fill(isPicked ? AnyShapeStyle(.white) : AnyShapeStyle(.white.opacity(0.14))))
+                        .background(Capsule().fill(.white.opacity(isPicked ? 1 : 0.14)))
                         .contentShape(Capsule())
                 }
                 // Each takes its own taps, rather than the row.
@@ -71,7 +71,9 @@ struct Wheels: View {
     var body: some View {
         HStack(spacing: 4) {
             Picker("Hours", selection: Binding { minutes / 60 } set: { set($0 * 60 + minutes % 60) }) {
-                ForEach(0...(range.upperBound / 60), id: \.self) { Text(isTime ? String(format: "%02d", $0) : "\($0) h").tag($0) }
+                ForEach(0...(range.upperBound / 60), id: \.self) { hours in
+                    Text(isTime ? String(format: "%02d", hours) : "\(hours) h").tag(hours)
+                }
             }
             if isTime { Text(":") }
             Picker("Minutes", selection: Binding { minutes % 60 } set: { set(minutes / 60 * 60 + $0) }) {

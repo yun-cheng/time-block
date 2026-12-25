@@ -1,9 +1,9 @@
 import SwiftUI
 import TimeBlockKit
 
-/// The day at a glance on the watch: the counter, what's on now, and every block of the day on one screen. The clock
-/// is the system's own, in the corner over it. Tapping a block picks out what it's logged as, or just that block when
-/// it's empty: an empty stretch can be most of the day.
+/// The day at a glance on the watch: what's on now, and every block of the day on one screen, under the counter
+/// (`WatchCounter`), which goes in the corner across from the system's clock. Tapping a block picks out what it's
+/// logged as, or just that block when it's empty: an empty stretch can be most of the day.
 public struct WatchDayView: View {
     let snapshot: DaySnapshot
     let theme: MoodTheme
@@ -34,7 +34,9 @@ public struct WatchDayView: View {
                     // Its blocks are drawn, so what they hold is said a stretch at a time.
                     .accessibilityChildren {
                         ForEach(stretches, id: \.lowerBound) { range in
-                            Button("\(snapshot.times(of: range)), \(snapshot.contents(of: range))") { select(range.lowerBound) }
+                            Button("\(snapshot.times(of: range)), \(snapshot.contents(of: range))") {
+                                select(range.lowerBound)
+                            }
                         }
                     }
             }
@@ -50,47 +52,36 @@ public struct WatchDayView: View {
         return stretches
     }
 
+    /// What's on now and what the counter counts, or the date of another day.
     private var header: some View {
-        HStack(alignment: .center, spacing: 6) {
+        HStack(spacing: 4) {
             if snapshot.status.isOver || snapshot.status.isAhead {
-                share
-            } else {
-                AnimationClock(isOn: animates && snapshot.mood >= .dread) { time in
-                    CounterView(
-                        value: snapshot.status.blocksLeft, theme: theme, size: 30,
-                        total: snapshot.status.schedule.awakeBlocks, time: time)
+                if let date = snapshot.day.flatMap({ DayID.date($0) }) {
+                    Text(date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
+                        .foregroundStyle(theme.text)
                 }
-                .layoutPriority(1)
                 Spacer(minLength: 0)
-                VStack(alignment: .trailing, spacing: 1) {
-                    // There's no block to name before waking.
-                    if snapshot.currentCell != nil {
-                        NowChip(snapshot: snapshot, theme: theme)
-                    }
-                    Text(MoodCopy.caption(snapshot.mood))
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(theme.secondaryText)
+            } else {
+                // There's no block to name before waking.
+                if snapshot.currentCell != nil {
+                    NowChip(snapshot: snapshot, theme: theme)
                 }
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
+                Spacer(minLength: 4)
+                if snapshot.track != .activity {
+                    Image(systemName: snapshot.track.symbol)
+                        .foregroundStyle(theme.secondaryText)
+                        .accessibilityLabel(snapshot.track.name)
+                }
+                Text(MoodCopy.caption(snapshot.mood))
+                    .foregroundStyle(theme.secondaryText)
             }
         }
-        .frame(height: 34)
+        .font(.system(size: 11, weight: .semibold))
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+        .frame(height: 14)
+        .padding(.horizontal, 4)
         .accessibilityElement(children: .combine)
-    }
-
-    /// Where today's counter would be, another day's share of blocks logged, or planned.
-    private var share: some View {
-        let awake = snapshot.status.schedule.awakeBlocks
-        let logged = snapshot.cells.prefix(awake).filter { $0.categoryID != nil }.count
-        return HStack(alignment: .firstTextBaseline, spacing: 5) {
-            Text("\(awake > 0 ? logged * 100 / awake : 0)%")
-                .font(.system(size: 30, weight: .bold, design: .rounded))
-                .foregroundStyle(theme.text)
-            Text(snapshot.status.isAhead ? "planned" : "logged")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(theme.secondaryText)
-        }
     }
 
     private func select(_ index: Int) {
@@ -102,6 +93,73 @@ public struct WatchDayView: View {
         } else {
             editor.dragged(target.range)
         }
+    }
+}
+
+/// The blocks left out of the day's, which glitches past bedtime, or another day's share of blocks logged, or planned.
+public struct WatchCounter: View {
+    let snapshot: DaySnapshot
+    let theme: MoodTheme
+    var animates: Bool
+
+    public init(snapshot: DaySnapshot, theme: MoodTheme, animates: Bool = false) {
+        self.snapshot = snapshot
+        self.theme = theme
+        self.animates = animates
+    }
+
+    public var body: some View {
+        Group {
+            if snapshot.status.isOver || snapshot.status.isAhead {
+                share
+            } else {
+                AnimationClock(isOn: animates && snapshot.mood >= .dread) { time in
+                    CounterView(
+                        value: snapshot.status.blocksLeft, theme: theme, size: 30,
+                        total: snapshot.status.schedule.awakeBlocks, time: time)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(ComplicationContent.text(for: snapshot))
+            }
+        }
+        .fixedSize()
+    }
+
+    private var share: some View {
+        let awake = snapshot.status.schedule.awakeBlocks
+        let logged = snapshot.cells.prefix(awake).filter { $0.categoryID != nil }.count
+        return HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text("\(awake > 0 ? logged * 100 / awake : 0)%")
+                .font(.system(size: 26, weight: .bold, design: .rounded))
+                .foregroundStyle(theme.text)
+            Text(snapshot.status.isAhead ? "planned" : "logged")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(theme.secondaryText)
+        }
+    }
+}
+
+/// The day's buttons on the watch: capsules a finger can hit that leave the blocks the most room, as the system's own
+/// are as high as three rows of them.
+public struct WatchButtonStyle: ButtonStyle {
+    let theme: MoodTheme
+    @Environment(\.isEnabled) private var isEnabled
+
+    public init(theme: MoodTheme) {
+        self.theme = theme
+    }
+
+    public func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 14, weight: .semibold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .foregroundStyle(theme.text)
+            .padding(.horizontal, 7)
+            .frame(minWidth: 38, minHeight: 36)
+            .background(Capsule().fill(theme.text.opacity(configuration.isPressed ? 0.3 : 0.15)))
+            .opacity(isEnabled ? 1 : 0.4)
+            .contentShape(Capsule())
     }
 }
 
@@ -186,7 +244,9 @@ public struct WatchTimerRow: View {
                 .font(.system(size: 13, weight: .semibold))
             Spacer(minLength: 4)
             if isLuminanceReduced {
-                TimelineView(.everyMinute) { time(at: $0.date) { "\($0 <= -60 ? "\u{2212}" : "")\(Int(abs($0)) / 60) min" } }
+                TimelineView(.everyMinute) { context in
+                    time(at: context.date) { "\($0 <= -60 ? "\u{2212}" : "")\(Int(abs($0)) / 60) min" }
+                }
             } else {
                 SecondClock { time(at: $0, as: Self.clock) }
             }
@@ -273,15 +333,14 @@ public struct WatchSelectionView: View {
                         animates: animates, selection: shownRange, selectedLayer: editor.layer.wrappedValue,
                         onDrag: editor.dragged,
                         onResize: editor.resize.map { _ in { editor.resized($0, to: $1) } },
-                        onMove: editor.move.map { _ in { editor.moved($0, by: $1) } }, onSelectLayer: editor.selectLayer)
+                        onMove: editor.move.map { _ in { editor.moved($0, by: $1) } },
+                        onSelectLayer: editor.selectLayer)
                         .withoutLabel()
                         .allowsHitTesting(!isMoving)
                         .accessibilityHidden(true)
                 }
                 actions(range)
-                    .font(.system(size: 14, weight: .semibold))
-                    .buttonBorderShape(.capsule)
-                    .controlSize(.small)
+                    .buttonStyle(WatchButtonStyle(theme: theme))
             }
             #if os(watchOS)
             .focusable()
@@ -305,34 +364,42 @@ public struct WatchSelectionView: View {
 
     // MARK: When it is
 
-    /// When the selection starts and ends, the one the crown moves lit.
+    /// When the selection starts and ends, the one the crown moves lit, and how long it is; smaller on a small watch.
     private func times(_ range: Range<Int>) -> some View {
-        HStack(spacing: 4) {
-            time(of: range.lowerBound, name: "Start", target: .start)
+        ViewThatFits(in: .horizontal) {
+            times(range, size: 18)
+            times(range, size: 15)
+            times(range, size: 13)
+        }
+    }
+
+    private func times(_ range: Range<Int>, size: CGFloat) -> some View {
+        HStack(spacing: size / 5) {
+            time(of: range.lowerBound, name: "Start", target: .start, size: size)
             Text("–").foregroundStyle(theme.secondaryText)
                 .accessibilityHidden(true)
-            time(of: range.upperBound, name: "End", target: .end)
-            Spacer(minLength: 0)
+            time(of: range.upperBound, name: "End", target: .end, size: size)
+            Spacer(minLength: 2)
             Text(durationText(blocks: range.count))
-                .font(.system(size: 12, weight: .semibold))
+                .font(.system(size: size * 0.7, weight: .semibold))
                 .foregroundStyle(theme.secondaryText)
-                .minimumScaleFactor(0.7)
+                .fixedSize()
         }
         .lineLimit(1)
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func time(of block: Int, name: String, target: CrownTarget) -> some View {
+    private func time(of block: Int, name: String, target: CrownTarget, size: CGFloat) -> some View {
         let isPicked = isMoving || crownMoves == target
         let clock = Schedule.clockText(snapshot.status.schedule.clockMinute(ofBlock: block))
         return Button {
             crownMoves = target
         } label: {
             Text(clock)
-                .font(.system(size: 18, weight: .bold, design: .rounded).monospacedDigit())
+                .font(.system(size: size, weight: .bold, design: .rounded).monospacedDigit())
                 .fixedSize()
                 .foregroundStyle(isPicked ? theme.text : theme.secondaryText)
-                .padding(.horizontal, 7)
+                .padding(.horizontal, size * 0.4)
                 .padding(.vertical, 2)
                 .background(Capsule().fill(theme.text.opacity(isPicked ? 0.16 : 0)))
                 .overlay { if isPicked { Capsule().strokeBorder(theme.text.opacity(0.5)) } }
@@ -344,14 +411,16 @@ public struct WatchSelectionView: View {
         .accessibilityAddTraits(isPicked ? .isSelected : [])
         .accessibilityAdjustableAction { direction in
             if !isMoving { crownMoves = target }
-            turn(to: (isMoving ? block - (target == .end ? range?.count ?? 0 : 0) : block) + (direction == .increment ? 1 : -1))
+            // Moving goes by where the selection starts, whichever end is asked to.
+            let boundary = isMoving && target == .end ? block - (range?.count ?? 0) : block
+            turn(to: boundary + (direction == .increment ? 1 : -1))
         }
     }
 
     // MARK: What it holds
 
-    /// What the blocks hold: their one activity, or each of several to pick it out, and under it, its note and when a
-    /// timer ran it.
+    /// What the blocks hold: their one activity, or each that only some of them hold or that's stacked, to pick it out;
+    /// and under it, its note and when a timer ran it.
     private func description(of range: Range<Int>) -> some View {
         let cells = snapshot.cells[range]
         let layer = editor.layer.wrappedValue
@@ -361,7 +430,7 @@ public struct WatchSelectionView: View {
         let note = isShared && notes.count == 1 ? notes.first ?? nil : nil
         let timed = isShared ? snapshot.sessions(of: layer.map { [$0] } ?? held.map(\.id), in: range) : []
         return VStack(alignment: .leading, spacing: 2) {
-            if held.count > 1 {
+            if held.count > 1 || (held.count == 1 && cells.contains { $0.categoryID == nil }) {
                 ScrollView(.horizontal) {
                     HStack(spacing: 4) {
                         ForEach(held) { chip($0, isPicked: $0.id == layer, in: range) }
@@ -382,7 +451,8 @@ public struct WatchSelectionView: View {
                     }
                     if let session = timed.first {
                         Label(
-                            "\(clock(session.start))–\(clock(session.end))" + (timed.count > 1 ? " +\(timed.count - 1)" : ""),
+                            "\(clock(session.start))–\(clock(session.end))"
+                                + (timed.count > 1 ? " +\(timed.count - 1)" : ""),
                             systemImage: "stopwatch")
                             .monospacedDigit()
                             .foregroundStyle(theme.secondaryText)
@@ -443,8 +513,13 @@ public struct WatchSelectionView: View {
                 .disabled(offset == 0)
             } else {
                 Button(action: log) {
-                    Label(isLogged ? "Edit" : "Log", systemImage: isLogged ? "square.and.pencil" : "plus")
-                        .frame(maxWidth: .infinity)
+                    // Just its name where there's no room for both.
+                    ViewThatFits(in: .horizontal) {
+                        Label(isLogged ? "Edit" : "Log", systemImage: isLogged ? "square.and.pencil" : "plus")
+                            .fixedSize()
+                        Text(isLogged ? "Edit" : "Log")
+                    }
+                    .frame(maxWidth: .infinity)
                 }
                 .accessibilityLabel(isLogged ? "Edit Blocks" : "Log Blocks")
                 if isLogged {
@@ -468,8 +543,6 @@ public struct WatchSelectionView: View {
                 }
             }
         }
-        .lineLimit(1)
-        .minimumScaleFactor(0.7)
     }
 
     /// The hours with the end being moved in them, as many as fit with blocks as wide as the screen allows; more of
@@ -481,7 +554,8 @@ public struct WatchSelectionView: View {
         // A little shorter than the blocks need still counts, as they shrink to fit.
         let count = max(3, Int(size.height / max(1, side * (1 + GridLayout.gapRatio)) + 0.4))
         let slot = (crownMoves == .end ? range.upperBound - 1 : range.lowerBound) + snapshot.status.schedule.gridOffset
-        let start = max(0, min(slot / Schedule.blocksPerHour - (crownMoves == .end ? count / 2 : count / 3), total - count))
+        let before = crownMoves == .end ? count / 2 : count / 3
+        let start = max(0, min(slot / Schedule.blocksPerHour - before, total - count))
         return start..<min(total, start + count)
     }
 
@@ -533,7 +607,9 @@ extension DaySnapshot {
     fileprivate func contents(of range: Range<Int>) -> String {
         let held = held(in: range)
         let first = cells[range.lowerBound]
-        if !held.isEmpty { return held.map(\.name).joined(separator: " + ") + (first.phase == .future ? " (planned)" : "") }
+        if !held.isEmpty {
+            return held.map(\.name).joined(separator: " + ") + (first.phase == .future ? " (planned)" : "")
+        }
         if first.isOvertime { return "Past bedtime" }
         return first.phase == .future ? first.isWindDown ? "Wind down" : "Nothing planned" : "Unlogged"
     }
