@@ -13,7 +13,9 @@ final class AppModel {
             guard settings != oldValue else { return }
             let scheduleChanged = settings.schedule(on: dayLog.day) != oldValue.schedule(on: dayLog.day)
             // Block indexes count from wake time, so a selection would point at other times.
-            if scheduleChanged && shownDay >= dayLog.day { selection = nil }
+            if shownDay >= dayLog.day, settings.schedule(on: shownDay) != oldValue.schedule(on: shownDay) {
+                selection = nil
+            }
             let day = dayLog.day
             loadDayIfNeeded()
             // A shift that's there already is over, so changing the schedule later doesn't start it again.
@@ -21,9 +23,14 @@ final class AppModel {
             SettingsStore.save(settings)
             // Templates are clock times: moving the wake time moves their blocks too. Whether one notifies moves none,
             // and laying them out again would bring back blocks of it cleared, and take away undo.
-            if Self.layouts(of: settings.templates) != Self.layouts(of: oldValue.templates) || scheduleChanged {
-                // A later wake time can put you back on the day before, which was lived on the old one and keeps it.
-                replan(today: dayLog.day >= day)
+            let templatesChanged = Self.layouts(of: settings.templates) != Self.layouts(of: oldValue.templates)
+            if templatesChanged || settings.schedule != oldValue.schedule
+                || settings.sleepShift != oldValue.sleepShift {
+                // A later wake time can put you back on the day before, which was lived on the old one and keeps it. A
+                // sleep shift can move days ahead and leave today as it is.
+                replan(today: (templatesChanged || scheduleChanged) && dayLog.day >= day) {
+                    templatesChanged || settings.schedule(on: $0) != oldValue.schedule(on: $0)
+                }
             }
             planReminders()
             WidgetCenter.shared.reloadAllTimelines()
@@ -513,22 +520,23 @@ final class AppModel {
     }
 
     /// Lays changed templates out again over the blocks still to come, `today`'s and those of the days ahead already
-    /// planned; what's already happened stays. Edits from before can't be undone after it: putting their logs back
-    /// would take the new plan away too.
-    private func replan(today: Bool) {
-        undoManager?.removeAllActions(withTarget: self)
+    /// planned that `isChanged` picks; what's already happened stays. Edits from before can't be undone after it:
+    /// putting their logs back would take the new plan away too.
+    private func replan(today: Bool, ahead isChanged: (String) -> Bool) {
+        let ahead = store.savedDays().filter { $0 > dayLog.day && isChanged($0) }
+        if today || !ahead.isEmpty { undoManager?.removeAllActions(withTarget: self) }
         if today {
             dayLog.plan(
                 settings.templates, from: snapshot.status.currentIndex.map { $0 + 1 } ?? 0, schedule: schedule,
                 categories: settings.categories)
             save()
         }
-        for day in store.savedDays() where day > dayLog.day {
+        for day in ahead {
             var log = store.load(day: day, wakeMinute: settings.schedule(on: day).wakeMinute)
             guard log.isPlanned else { continue }
             log.plan(settings.templates, schedule: self.schedule(of: log), categories: settings.categories)
             save(log)
         }
-        if let day = otherLog?.day, day > dayLog.day { otherLog = load(day) }
+        if let day = otherLog?.day, day > dayLog.day, isChanged(day) { otherLog = load(day) }
     }
 }
