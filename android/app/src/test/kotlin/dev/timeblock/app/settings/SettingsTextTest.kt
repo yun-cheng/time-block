@@ -7,6 +7,14 @@ import dev.timeblock.core.SleepShift
 import dev.timeblock.core.Span
 import dev.timeblock.core.Template
 import dev.timeblock.core.Track
+import dev.timeblock.shared.isShiftLate
+import dev.timeblock.shared.orderedWeekdays
+import dev.timeblock.shared.shiftDateText
+import dev.timeblock.shared.shiftPreview
+import dev.timeblock.shared.shiftStepsText
+import dev.timeblock.shared.shiftSummary
+import dev.timeblock.shared.templateSubtitle
+import dev.timeblock.shared.weekdaysText
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals

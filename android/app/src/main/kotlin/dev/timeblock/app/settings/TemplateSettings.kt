@@ -46,8 +46,11 @@ import dev.timeblock.core.Schedule
 import dev.timeblock.core.Template
 import dev.timeblock.core.Track
 import dev.timeblock.shared.DayModel
+import dev.timeblock.shared.orderedWeekdays
 import dev.timeblock.shared.symbolIcon
+import dev.timeblock.shared.templateSubtitle
 import dev.timeblock.shared.toColor
+import dev.timeblock.shared.weekdayName
 import java.time.format.TextStyle
 
 /** The routine: time pre-logged on the days it comes back on, such as meals and coffee. Each template picks an

@@ -34,6 +34,9 @@ import kotlin.math.abs
 /** How many blocks ahead the tile and the complication are worked out, so neither has to be asked for each one. */
 internal const val BLOCKS_AHEAD = 24
 
+/** The day in the block starting at [start], a moment into it: right as it starts, a timer going hasn't reached it. */
+internal fun DayStore.snapshotInBlock(start: Instant): DaySnapshot = snapshot(start.plusSeconds(1))
+
 /** "142", or "−15" past bedtime. */
 internal fun counterText(snapshot: DaySnapshot): String =
     snapshot.status.blocksLeft.let { if (it < 0) "−${-it}" else "$it" }
@@ -41,6 +44,12 @@ internal fun counterText(snapshot: DaySnapshot): String =
 /** "142 blocks left". */
 internal fun counterDescription(snapshot: DaySnapshot): String =
     "${abs(snapshot.status.blocksLeft)} ${MoodCopy.caption(snapshot.mood)}"
+
+/** What's on now by name: an activity, nothing logged, or past bedtime, that it's time to sleep. */
+internal fun nowText(snapshot: DaySnapshot): String = when {
+    snapshot.currentCell?.isOvertime == true -> "Go to sleep"
+    else -> snapshot.currentCategory?.name ?: "Unlogged"
+}
 
 /** The day beside the watch face: the counter and what's on now, in a ring of the day used so far. */
 class DayTile : TileService() {
@@ -59,7 +68,7 @@ class DayTile : TileService() {
                             .setEndMillis(end.toEpochMilli())
                             .build())
                     .setLayout(
-                        LayoutElementBuilders.Layout.Builder().setRoot(layout(store.snapshot(start))).build())
+                        LayoutElementBuilders.Layout.Builder().setRoot(layout(store.snapshotInBlock(start))).build())
                     .build())
         }
         return Futures.immediateFuture(
@@ -81,10 +90,11 @@ class DayTile : TileService() {
         val awake = maxOf(1, status.schedule.awakeBlocks)
         val used = 360f * (status.blocksUsed.toFloat() / awake).coerceIn(0f, 1f)
         val category = snapshot.currentCategory
-        val (now, color) = when {
-            snapshot.currentCell?.isOvertime == true -> "Go to sleep" to theme.accent
-            category != null -> category.name to theme.color(category)
-            else -> "Unlogged" to theme.secondaryText
+        val now = nowText(snapshot)
+        val color = when {
+            snapshot.currentCell?.isOvertime == true -> theme.accent
+            category != null -> theme.color(category)
+            else -> theme.secondaryText
         }
         val open = ModifiersBuilders.Clickable.Builder()
             .setId("open")
@@ -110,7 +120,12 @@ class DayTile : TileService() {
                     .setPadding(ModifiersBuilders.Padding.Builder().setAll(dp(6f)).build())
                     .build())
             .addContent(ring(360f, theme.emptyBlock))
-            .addContent(ring(used, if (snapshot.mood >= Mood.UNEASY) theme.overtimeBlock else theme.accent))
+            .apply {
+                // Before waking none of the day is used, and an arc of nothing would still be a dot.
+                if (used > 0) {
+                    addContent(ring(used, if (snapshot.mood >= Mood.UNEASY) theme.overtimeBlock else theme.accent))
+                }
+            }
             .addContent(
                 Column.Builder()
                     .addContent(
