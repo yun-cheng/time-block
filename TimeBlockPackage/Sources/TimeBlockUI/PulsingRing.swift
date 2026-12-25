@@ -1,13 +1,16 @@
 import QuartzCore
 import SwiftUI
 
-/// The current block's ring, brightening and dimming as long as it shows. Core Animation runs it, outside the app, so
+/// The current block's ring, brightening and dimming as long as it shows, unless Reduce Motion is on. Core Animation runs it, outside the app, so
 /// it costs nothing between frames; a SwiftUI clock would lay out and render the whole window again for each one.
 struct PulsingRing: View {
     let cornerRadius: CGFloat
     let lineWidth: CGFloat
     let color: Color
-    @Environment(\.pausesAnimation) private var isPaused
+    @Environment(\.pausesAnimation) private var pausesAnimation
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
+
+    private var isPaused: Bool { pausesAnimation || reducesMotion }
 
     /// Dimmest to brightest, then back: the pulse a SwiftUI clock would draw, 0.55 + 0.45 · sin(4t).
     static let dimmest: Float = 0.1
