@@ -102,6 +102,7 @@ public struct WatchDayTotals: View {
                 Text(line)
                     .font(.system(size: 13, weight: .bold, design: .monospaced))
                     .foregroundStyle(theme.accent)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             StoryBar(snapshot: snapshot, theme: theme)
             ForEach(snapshot.legendTotals) { total in
@@ -197,11 +198,13 @@ public struct WatchSelectionView: View {
             VStack(spacing: 6) {
                 times(range)
                 description(of: range)
-                BlockGridView(
-                    snapshot: snapshot, theme: theme, rows: rows(around: range), animates: true, selection: range,
-                    selectedLayer: editor.layer.wrappedValue, onDrag: editor.dragged,
-                    onResize: editor.resize.map { _ in { editor.resized($0, to: $1) } }, onSelectLayer: editor.selectLayer)
-                    .withoutLabel()
+                GeometryReader { proxy in
+                    BlockGridView(
+                        snapshot: snapshot, theme: theme, rows: rows(around: range, fitting: proxy.size), animates: true,
+                        selection: range, selectedLayer: editor.layer.wrappedValue, onDrag: editor.dragged,
+                        onResize: editor.resize.map { _ in { editor.resized($0, to: $1) } }, onSelectLayer: editor.selectLayer)
+                        .withoutLabel()
+                }
                 HStack(spacing: 6) {
                     Button(action: log) {
                         Label(
@@ -243,17 +246,16 @@ public struct WatchSelectionView: View {
             Text("–").foregroundStyle(theme.secondaryText)
             time(of: range.upperBound, name: "End", isPicked: !movesStart) { movesStart = false }
             Spacer(minLength: 0)
-            Text(durationText(blocks: range.count))
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(theme.secondaryText)
         }
         .lineLimit(1)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func time(of block: Int, name: String, isPicked: Bool, pick: @escaping () -> Void) -> some View {
         Button(action: pick) {
             Text(Schedule.clockText(snapshot.status.schedule.clockMinute(ofBlock: block)))
                 .font(.system(size: 18, weight: .bold, design: .rounded).monospacedDigit())
+                .fixedSize()
                 .foregroundStyle(isPicked ? theme.text : theme.secondaryText)
                 .padding(.horizontal, 7)
                 .padding(.vertical, 2)
@@ -266,7 +268,7 @@ public struct WatchSelectionView: View {
         .accessibilityAddTraits(isPicked ? .isSelected : [])
     }
 
-    /// What the blocks hold: the activity picked out of them, or those they all hold.
+    /// What the blocks hold, the activity picked out of them or those they all hold, and how long they are.
     private func description(of range: Range<Int>) -> some View {
         let cells = snapshot.cells[range]
         let ids = editor.layer.wrappedValue.map { [$0] } ?? cells.first?.categoryIDs ?? []
@@ -281,19 +283,27 @@ public struct WatchSelectionView: View {
                     Label(category.name, systemImage: category.symbol).foregroundStyle(theme.color(of: category))
                 }
             }
-            Spacer(minLength: 0)
+            Spacer(minLength: 4)
+            Text(durationText(blocks: range.count))
+                .foregroundStyle(theme.secondaryText)
+                .layoutPriority(1)
         }
         .font(.system(size: 12, weight: .semibold))
         .lineLimit(1)
         .minimumScaleFactor(0.7)
     }
 
-    /// Four hours with the end being moved in them.
-    private func rows(around range: Range<Int>) -> Range<Int> {
+    /// The hours with the end being moved in them, as many as fit with blocks as wide as the screen allows; more of
+    /// them on the side the selection is.
+    private func rows(around range: Range<Int>, fitting size: CGSize) -> Range<Int> {
         let total = BlockGridView.rowCount(for: snapshot)
+        let labels = BlockGridView.contentWidth(of: snapshot, blockSize: 0)
+        let side = (size.width - labels) / (BlockGridView.contentWidth(of: snapshot, blockSize: 1) - labels)
+        // A little shorter than the blocks need still counts, as they shrink to fit.
+        let count = max(3, Int(size.height / max(1, side * (1 + GridLayout.gapRatio)) + 0.4))
         let slot = (movesStart ? range.lowerBound : range.upperBound - 1) + snapshot.status.schedule.gridOffset
-        let start = max(0, min(slot / Schedule.blocksPerHour - (movesStart ? 1 : 2), total - 4))
-        return start..<min(total, start + 4)
+        let start = max(0, min(slot / Schedule.blocksPerHour - (movesStart ? count / 3 : count / 2), total - count))
+        return start..<min(total, start + count)
     }
 
     /// Takes the end picked to `boundary`. It stops at the other: a selection is at least one block.

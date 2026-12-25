@@ -26,6 +26,22 @@ struct DayScreen: View {
             TimelineView(.everyMinute) { context in
                 day(model.shownSnapshot(at: context.date))
             }
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(isPresented: isSelecting) {
+                selection
+            }
+            .sheet(isPresented: $showsTimerScreen) { TimerScreen(model: model, isOpen: $showsTimerScreen) }
+            .sheet(isPresented: $showsSettings) { SettingsScreen(model: model) }
+            .confirmationDialog(
+                tappedTimer.map { name(of: $0) } ?? "", isPresented: Binding { tappedTimer != nil } set: { if !$0 { tappedTimer = nil } },
+                titleVisibility: .visible, presenting: tappedTimer
+            ) { timer in
+                Button("Stop and Log") { model.stopTimer(timer.id) }
+                Button("Delete", role: .destructive) { model.deleteTimer(timer.id) }
+            } message: { _ in
+                Text("Deleting it leaves what it ran unlogged.")
+            }
         }
         // Dimmed on the wrist, nothing moves.
         .environment(\.pausesAnimation, isLuminanceReduced)
@@ -57,22 +73,6 @@ struct DayScreen: View {
             // It flickers past bedtime.
             AnimatedBackground(theme: theme, animates: !isLuminanceReduced)
         }
-        .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(isPresented: isSelecting) {
-            selection(theme: theme)
-        }
-        .sheet(isPresented: $showsTimerScreen) { TimerScreen(model: model, isOpen: $showsTimerScreen) }
-        .sheet(isPresented: $showsSettings) { SettingsScreen(model: model) }
-        .confirmationDialog(
-            tappedTimer.map { name(of: $0) } ?? "", isPresented: Binding { tappedTimer != nil } set: { if !$0 { tappedTimer = nil } },
-            titleVisibility: .visible, presenting: tappedTimer
-        ) { timer in
-            Button("Stop and Log") { model.stopTimer(timer.id) }
-            Button("Delete", role: .destructive) { model.deleteTimer(timer.id) }
-        } message: { _ in
-            Text("Deleting it leaves what it ran unlogged.")
-        }
     }
 
     /// The view shown, or the day when it isn't today.
@@ -99,9 +99,10 @@ struct DayScreen: View {
         Binding { model.selection != nil } set: { if !$0 { model.selection = nil } }
     }
 
-    private func selection(theme: MoodTheme) -> some View {
+    private var selection: some View {
         TimelineView(.everyMinute) { context in
             let snapshot = model.shownSnapshot(at: context.date)
+            let theme = MoodTheme(mood: snapshot.mood, colorScheme: .dark)
             WatchSelectionView(
                 snapshot: snapshot, theme: theme, editor: editor,
                 log: {
@@ -110,13 +111,17 @@ struct DayScreen: View {
                 },
                 cleared: { model.selection = nil })
                 .padding(.horizontal, 4)
-                .sheet(isPresented: $showsActivities) { activities(snapshot, theme: theme) }
+                .containerBackground(for: .navigation) {
+                    AnimatedBackground(theme: theme, animates: !isLuminanceReduced)
+                }
         }
-        .containerBackground(for: .navigation) { AnimatedBackground(theme: theme, animates: !isLuminanceReduced) }
+        .sheet(isPresented: $showsActivities) { activities }
     }
 
     /// The activities to log the selection as. Picking one goes back to the day, which offers to undo it.
-    private func activities(_ snapshot: DaySnapshot, theme: MoodTheme) -> some View {
+    private var activities: some View {
+        let snapshot = model.shownSnapshot(at: .now)
+        let theme = MoodTheme(mood: snapshot.mood, colorScheme: .dark)
         let isLogged = model.selection.map(snapshot.isLogged(anyOf:)) ?? false
         return NavigationStack {
             WatchActivityList(snapshot: snapshot, theme: theme, marked: held(in: snapshot)) { id in

@@ -41,8 +41,10 @@ public struct ComplicationContent: View {
                     .font(.system(size: 9, weight: .semibold))
                     .foregroundStyle(theme.secondaryText)
                     .lineLimit(2)
+                    .minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
                 NowChip(snapshot: snapshot, theme: theme)
+                    .labelStyle(.titleOnly)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
