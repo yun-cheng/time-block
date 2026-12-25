@@ -172,4 +172,16 @@ class SleepShiftTest {
         assertEquals(120, SleepShift.distance(23 * 60, 60))
         assertEquals(0, SleepShift.distance(7 * 60, 7 * 60))
     }
+
+    @Test fun theNightRunsOnUntilTheNextMorningsRollover() {
+        // From 07:00–23:00 to 09:00–01:00: the 27th rolls over at 05:30, half an hour later than the 26th would.
+        val zone = ZoneId.of("Europe/London")
+        val settings = AppSettings(late, sleepShift = SleepShift(target, "2026-10-26"))
+        val at = ZonedDateTime.of(2026, 10, 27, 5, 15, 0, 0, zone).toInstant()
+        assertEquals("2026-10-26", settings.dayID(at, zone))
+        val status = settings.snapshot(at, DayLog("2026-10-26", 7 * 60), zone = zone).status
+        // Bedtime was 23:30, and 05:15 is still the night past it.
+        assertEquals(29 * 60 + 15, status.nowMinute)
+        assertEquals(-70, status.blocksLeft)
+    }
 }

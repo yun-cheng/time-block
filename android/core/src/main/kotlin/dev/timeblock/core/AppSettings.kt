@@ -7,6 +7,7 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import java.time.Instant
 import java.time.ZoneId
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -134,10 +135,13 @@ data class AppSettings(
         at: Instant, log: DayLog, track: Track? = null, timers: List<LiveTimer> = emptyList(),
         zone: ZoneId = ZoneId.systemDefault(),
     ): DaySnapshot {
-        val schedule = schedule(at, zone)
-        val live = timers.fold(log) { day, timer -> day.record(timer.session(at), schedule, zone) }
+        val day = dayID(at, zone)
+        val schedule = schedule(day)
+        // By the date rather than the schedule's own rollover: on a sleep shift the next morning's can be later.
+        val minute = Schedule.timelineMinute(at, day, zone)?.let { floor(it).toInt() } ?: schedule.timelineMinute(at, zone)
+        val live = timers.fold(log) { log, timer -> log.record(timer.session(at), schedule, zone) }
         return DaySnapshot(
-            status = DayStatus(schedule, schedule.timelineMinute(at, zone), windDownBlocks),
+            status = DayStatus(schedule, minute, windDownBlocks),
             logs = live.logs(schedule), categories = categories, favorites = favorites, track = track ?: this.track,
             grid = grid, day = live.day, sessions = live.sessions)
     }

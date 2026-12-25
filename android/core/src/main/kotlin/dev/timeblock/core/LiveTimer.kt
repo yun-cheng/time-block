@@ -24,13 +24,14 @@ data class TimerSession(
      * started in. Empty when it ran on other days, or only before wake time.
      */
     fun blocks(day: String, schedule: Schedule, zone: ZoneId = ZoneId.systemDefault()): Span {
-        val wake = DayID.instant(schedule.wakeMinute, day, zone) ?: return Span.empty
-        val dayEnd = DayID.instant(Schedule.DAY_MINUTES + schedule.rolloverMinute, day, zone) ?: return Span.empty
-        val seconds = Schedule.BLOCK_MINUTES * 60.0
-        val first = floor(start.secondsSince(wake) / seconds).toInt()
-        val last = ceil(minOf(end, dayEnd).secondsSince(wake) / seconds).toInt()
+        val from = Schedule.timelineMinute(start, day, zone) ?: return Span.empty
+        val to = Schedule.timelineMinute(end, day, zone) ?: return Span.empty
+        val block = { minute: Double -> (minute - schedule.wakeMinute) / Schedule.BLOCK_MINUTES }
+        val dayEnd = (Schedule.DAY_MINUTES + schedule.rolloverMinute).toDouble()
+        val first = floor(block(from)).toInt()
+        val last = ceil(block(min(to, dayEnd))).toInt()
         val lower = max(0, first)
-        val upper = min(max(last, first + 1), floor(dayEnd.secondsSince(wake) / seconds).toInt())
+        val upper = min(max(last, first + 1), floor(block(dayEnd)).toInt())
         return if (lower < upper) Span(lower, upper) else Span(lower, lower)
     }
 

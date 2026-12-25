@@ -68,6 +68,14 @@ data class Schedule(
     }
 
     companion object {
+        /** A moment on the timeline of [day], in minutes, seconds as a fraction. It's read off the clock, as blocks are,
+         *  so it's right on days the clocks change, and by the date, whatever time the day rolls over. */
+        fun timelineMinute(at: Instant, day: String, zone: ZoneId = ZoneId.systemDefault()): Double? {
+            val days = DayID.days(day, DayID.string(at, zone)) ?: return null
+            val time = at.atZone(zone)
+            return (days * 24 + time.hour) * 60 + time.minute + (time.second + time.nano / 1e9) / 60
+        }
+
         const val BLOCK_MINUTES = 5
         const val BLOCKS_PER_HOUR = 60 / BLOCK_MINUTES
         const val DAY_MINUTES = 24 * 60

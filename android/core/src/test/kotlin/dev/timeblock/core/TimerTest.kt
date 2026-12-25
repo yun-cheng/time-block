@@ -44,6 +44,16 @@ class TimerTest {
         assertEquals(block("10:00") upTo block("10:30"), blocks(session, "2026-03-29"))
     }
 
+    @Test fun aStretchKeepsItsClockTimesTheNightTheClocksChange() {
+        // Late on 2026-03-28, after the clocks went forward from 01:00 to 02:00, and on 2026-10-24, after they went back
+        // from 02:00 to 01:00: the blocks are where the grid has now.
+        for ((night, month, dayAfter) in listOf(Triple("2026-03-28", 3, 29), Triple("2026-10-24", 10, 25))) {
+            fun clock(hour: Int, minute: Int) = ZonedDateTime.of(2026, month, dayAfter, hour, minute, 0, 0, zone).toInstant()
+            val session = TimerSession("coding", clock(3, 0), clock(3, 30))
+            assertEquals(block("03:00") upTo block("03:30"), blocks(session, night))
+        }
+    }
+
     @Test fun aStretchEndingOnABoundaryStopsThere() {
         assertEquals(block("10:00") upTo block("10:30"), blocks(session("10:00", "10:30")))
     }
