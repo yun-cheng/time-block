@@ -62,6 +62,37 @@ around now, and the whole grid.
 </tr>
 </table>
 
+## On every device
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/devices/ipad.jpg" alt="An iPad on its side, an hour of exercise selected, with Settings beside the day"></td>
+<td width="50%"><img src="docs/images/devices/android-tablet.jpg" alt="An Android tablet, a timer going, with Settings beside the day"></td>
+</tr>
+<tr>
+<td><b>iPad:</b> Settings sit beside the day.</td>
+<td><b>Android tablet:</b> the same, and in any window wide enough.</td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td width="25%"><img src="docs/images/devices/android-phone.jpg" alt="The day on an Android phone, with a Reading timer going"></td>
+<td width="25%"><img src="docs/images/devices/android-widget.jpg" alt="The large widget on an Android home screen"></td>
+<td width="25%"><img src="docs/images/devices/apple-watch.jpg" alt="The day on an Apple Watch"></td>
+<td width="25%"><img src="docs/images/devices/wear-os.jpg" alt="The day on a round Wear OS watch"></td>
+</tr>
+<tr>
+<td><b>Android phone:</b> laid out as on an iPhone.</td>
+<td><b>Android widget:</b> in three sizes, light or dark.</td>
+<td><b>Apple Watch:</b> tap blocks to log them; the crown moves the ends.</td>
+<td><b>Wear OS:</b> the same, on a round face.</td>
+</tr>
+</table>
+
+On a watch the first screen is the whole day at a glance. Tapping blocks opens them up close, where the crown sets their
+start and end, and timers, totals, other days and Settings are a scroll away.
+
 ## How it works
 
 - **1 block = 5 minutes.** Rows are clock hours of 12 blocks; only your waking hours are shown.
@@ -100,15 +131,17 @@ Built: Mac app window, as wide as the day, with settings in a side panel that wi
 corner, or ⌘,), menu bar extra, notifications, and a WidgetKit widget in three sizes. Logs are saved one file per day.
 The same day, editing, timers and settings are on each device, laid out for its size:
 
-| Device | What there is | How far it's been tried |
+| Device | What there is | Where it's been tried |
 |---|---|---|
 | Mac | the window, menu bar and widget | in use |
-| iPhone, iPad | the app and widget; settings in a sheet, or beside the day on an iPad | in the simulator |
-| Android phone, tablet | the app and widget; settings in a sheet, or beside the day in a wide window | the app in the emulator, phone and tablet sizes; the widget only drawn in tests |
-| Apple Watch | the day, logging, timers, times and notifications; complications | built, and drawn on the Mac; not run on a watch |
-| Wear OS | the same; a tile and a complication | built, and drawn in tests; not run on a watch |
+| iPhone, iPad | the app and widget; settings in a sheet, or beside the day on an iPad | simulators |
+| Android phone, tablet | the app and widget; settings in a sheet, or beside the day in a wide window; mouse and keyboard as on a Mac | an emulator, at phone, tablet and window sizes |
+| Apple Watch | the app, which comes with the iPhone's, and complications | simulators, 40 and 46 mm; complications not on a watch face |
+| Wear OS | the app, a tile and a complication | an emulator, large and round |
 
-Routines, activities, notes and sleep shifts are left to the larger devices.
+A watch does what the phone does, with a few things fitted to it: dates are picked from wheels, colors come from a set
+rather than a color picker, and on Wear OS blocks are moved with the crown rather than dragged, and icons and colors
+are picked on the phone.
 Next up is a nudge for unlogged time; see the milestones in PLAN.md.
 
 ### Logging
@@ -284,7 +317,7 @@ Build the app and run it on an emulator or a phone with USB debugging on. Write 
 cd android && JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradlew :app:installDebug
 ```
 
-Or open `android/` in Android Studio and run `app`, or `wear` on a watch. Days, settings and timers are saved in the
+Or open `android/` in Android Studio and run `app`, or `wear` on a watch or a Wear OS emulator. Days, settings and timers are saved in the
 app's own storage, under `files/TimeBlock`, as the JSON the Apple apps write.
 
 Both cores' tests read `fixtures/`. After changing what's saved, write each core's fixtures again and check the other
