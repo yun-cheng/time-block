@@ -17,7 +17,6 @@ import dev.timeblock.core.CountdownLength
 import dev.timeblock.core.DayID
 import dev.timeblock.core.DayLog
 import dev.timeblock.core.DaySnapshot
-import dev.timeblock.core.DayStatus
 import dev.timeblock.core.LiveTimer
 import dev.timeblock.core.Schedule
 import dev.timeblock.core.SleepShift
@@ -331,15 +330,15 @@ class DayModel(application: Application) : AndroidViewModel(application) {
         save(log)
     }
 
-    /** The block after now on today, the first on a day still to come, and none on a day that's over, today's past
-     *  bedtime included. */
+    /** The block after now on today, the first on a day still to come, and none on a day that's over. */
     private fun firstBlockToCome(log: DayLog): Int? {
         if (log.day > dayLog.day) return 0
         if (log.day != dayLog.day) return null
-        return DayStatus(schedule(log), schedule(log).timelineMinute(now)).firstToCome()
+        return firstBlockToCome
     }
 
-    private fun DayStatus.firstToCome(): Int? = if (isOver) null else currentIndex?.let { it + 1 } ?: 0
+    /** The block after now, today. */
+    private val firstBlockToCome: Int get() = todaySnapshot.status.currentIndex?.let { it + 1 } ?: 0
 
     /** The schedule of a day: today's and those to come follow the settings, and past days keep their own. */
     private fun schedule(log: DayLog): Schedule = settings.schedule(log, dayLog.day)
@@ -389,7 +388,9 @@ class DayModel(application: Application) : AndroidViewModel(application) {
     private fun record(session: TimerSession) {
         if (session.duration < TimerSession.SHORTEST) return
         loadDayIfNeeded()
-        for (day in setOf(settings.dayID(session.start), settings.dayID(session.end)).sorted()) {
+        val last = settings.dayID(session.end)
+        val days = generateSequence(settings.dayID(session.start)) { DayID.adding(1, it) }
+        for (day in days.takeWhile { it <= last }) {
             if (log(day) != null) {
                 edit("Stop Timer", day) { log, schedule -> log.record(session, schedule) }
             } else {
@@ -476,8 +477,11 @@ class DayModel(application: Application) : AndroidViewModel(application) {
 
     /** Switches to the next day's logs once the day rolls over. The screen moves on with it when it shows today. */
     private fun loadDayIfNeeded() {
-        val day = settings.dayID(now)
+        // The clock's own time: just back in front, the app hasn't had its next minute yet.
+        val at = Instant.now()
+        val day = settings.dayID(at)
         if (day == dayLog.day) return
+        now = at
         dayLog = saved(day)
         if (otherLog == null) select(null)
         // The day you went ahead to has come.
@@ -517,9 +521,7 @@ class DayModel(application: Application) : AndroidViewModel(application) {
     private fun replan() {
         undoStack.clear()
         redoStack.clear()
-        val status = DayStatus(schedule, schedule.timelineMinute(now))
-        dayLog = dayLog.plan(
-            settings.templates, status.currentIndex?.let { it + 1 } ?: 0, schedule, settings.categories)
+        dayLog = dayLog.plan(settings.templates, firstBlockToCome, schedule, settings.categories)
         save(dayLog)
         for (day in store.savedDays().filter { it > dayLog.day }) {
             val log = saved(day)

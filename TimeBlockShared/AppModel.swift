@@ -256,14 +256,11 @@ final class AppModel {
         save(log)
     }
 
-    /// The block after now on today, the first on a day still to come, and none on a day that's over, today's past
-    /// bedtime included.
+    /// The block after now on today, the first on a day still to come, and none on a day that's over.
     private func firstBlockToCome(of log: DayLog) -> Int? {
         if log.day > dayLog.day { return 0 }
         guard log.day == dayLog.day else { return nil }
-        let schedule = schedule(of: log)
-        let status = DayStatus(schedule: schedule, nowMinute: schedule.timelineMinute(for: now))
-        return status.isOver ? nil : status.currentIndex.map { $0 + 1 } ?? 0
+        return snapshot.status.currentIndex.map { $0 + 1 } ?? 0
     }
 
     /// The logs of `day`, when it's today or the other day shown.
@@ -351,7 +348,9 @@ final class AppModel {
     private func record(_ session: TimerSession, as name: String) {
         guard session.duration >= TimerSession.shortest else { return }
         loadDayIfNeeded()
-        for day in Set([settings.dayID(for: session.start), settings.dayID(for: session.end)]).sorted() {
+        let last = settings.dayID(for: session.end)
+        let days = sequence(first: settings.dayID(for: session.start)) { DayID.adding(1, to: $0) }
+        for day in days.prefix(while: { $0 <= last }) {
             if log(of: day) != nil {
                 edit(name, on: day) { $0.record(session, schedule: $1) }
             } else {
@@ -461,8 +460,11 @@ final class AppModel {
 
     /// Switches to the next day's logs once the day rolls over. The window moves on with it when it shows today.
     private func loadDayIfNeeded() {
-        let day = settings.dayID(for: now)
+        // The clock's own time: just back in front, the app hasn't had its next minute yet.
+        let date = Date()
+        let day = settings.dayID(for: date)
         guard day != dayLog.day else { return }
+        now = date
         dayLog = store.load(day: day, wakeMinute: settings.schedule(on: day).wakeMinute)
         if otherLog == nil { selection = nil }
         // The day you went ahead to has come.
@@ -501,10 +503,8 @@ final class AppModel {
     /// would take the new plan away too.
     private func replan() {
         undoManager?.removeAllActions(withTarget: self)
-        let schedule = schedule
-        let status = DayStatus(schedule: schedule, nowMinute: schedule.timelineMinute(for: now))
         dayLog.plan(
-            settings.templates, from: status.currentIndex.map { $0 + 1 } ?? 0, schedule: schedule,
+            settings.templates, from: snapshot.status.currentIndex.map { $0 + 1 } ?? 0, schedule: schedule,
             categories: settings.categories)
         save()
         for day in store.savedDays() where day > dayLog.day {
