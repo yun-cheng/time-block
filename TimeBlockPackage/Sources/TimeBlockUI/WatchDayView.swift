@@ -31,8 +31,23 @@ public struct WatchDayView: View {
                             .index(at: tap.location, count: snapshot.cells.count, clamped: false)
                         if let index { select(index) }
                     }, including: editor == nil ? .none : .all)
+                    // Its blocks are drawn, so what they hold is said a stretch at a time.
+                    .accessibilityChildren {
+                        ForEach(stretches, id: \.lowerBound) { range in
+                            Button("\(snapshot.times(of: range)), \(snapshot.contents(of: range))") { select(range.lowerBound) }
+                        }
+                    }
             }
         }
+    }
+
+    /// The day as runs of blocks holding the same.
+    private var stretches: [Range<Int>] {
+        var stretches: [Range<Int>] = []
+        while let next = stretches.isEmpty ? 0 : stretches.last?.upperBound, next < snapshot.cells.count {
+            stretches.append(snapshot.run(around: next))
+        }
+        return stretches
     }
 
     private var header: some View {
@@ -48,7 +63,10 @@ public struct WatchDayView: View {
                 .layoutPriority(1)
                 Spacer(minLength: 0)
                 VStack(alignment: .trailing, spacing: 1) {
-                    NowChip(snapshot: snapshot, theme: theme)
+                    // There's no block to name before waking.
+                    if snapshot.currentCell != nil {
+                        NowChip(snapshot: snapshot, theme: theme)
+                    }
                     Text(MoodCopy.caption(snapshot.mood))
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(theme.secondaryText)
@@ -58,6 +76,7 @@ public struct WatchDayView: View {
             }
         }
         .frame(height: 34)
+        .accessibilityElement(children: .combine)
     }
 
     /// Where today's counter would be, another day's share of blocks logged, or planned.
@@ -105,6 +124,7 @@ public struct WatchDayTotals: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             StoryBar(snapshot: snapshot, theme: theme)
+                .accessibilityHidden(true)
             ForEach(snapshot.legendTotals) { total in
                 HStack(spacing: 6) {
                     RoundedRectangle(cornerRadius: 2.5)
@@ -119,7 +139,12 @@ public struct WatchDayTotals: View {
                 }
                 .font(.system(size: 14, weight: .semibold))
                 .lineLimit(1)
+                .accessibilityElement(children: .combine)
             }
+            Text(stats)
+                .font(.system(size: 12, weight: .medium).monospacedDigit())
+                .foregroundStyle(theme.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
             if let longestSit = snapshot.longestSit {
                 Text("Longest sit \(durationText(blocks: longestSit))")
                     .font(.system(size: 12, weight: .medium))
@@ -127,13 +152,26 @@ public struct WatchDayTotals: View {
             }
         }
     }
+
+    /// The day in numbers, as beside the phone's counter: "192 usable · 100 used · 88 logged".
+    private var stats: String {
+        let status = snapshot.status
+        return [
+            "\(status.schedule.awakeBlocks) usable",
+            status.isOver || status.isAhead ? nil : "\(status.blocksUsed) used",
+            status.isAhead ? nil : "\(snapshot.loggedCount) logged",
+            status.overtimeBlocks > 0 ? "\(status.overtimeBlocks) over" : nil,
+        ].compactMap { $0 }.joined(separator: " · ")
+    }
 }
 
 /// A timer going, on a line of its own: its activity and its time, as in `TimerList`, with no room for its buttons.
+/// Dimmed on the wrist, where seconds wouldn't move, it's just the minutes.
 public struct WatchTimerRow: View {
     let timer: LiveTimer
     let category: BlockCategory?
     let theme: MoodTheme
+    @Environment(\.isLuminanceReduced) private var isLuminanceReduced
 
     public init(timer: LiveTimer, category: BlockCategory?, theme: MoodTheme) {
         self.timer = timer
@@ -147,45 +185,71 @@ public struct WatchTimerRow: View {
                 .foregroundStyle(category.map { theme.color(of: $0) } ?? theme.text)
                 .font(.system(size: 13, weight: .semibold))
             Spacer(minLength: 4)
-            SecondClock { date in
-                let remaining = timer.remaining(at: date)
-                Text(TimerList.clock(remaining ?? timer.elapsed(at: date)))
-                    .font(.system(size: 14, weight: .bold, design: .monospaced))
-                    .foregroundStyle((remaining ?? 0) < 0 ? theme.accent : theme.text)
+            if isLuminanceReduced {
+                TimelineView(.everyMinute) { time(at: $0.date) { "\($0 <= -60 ? "\u{2212}" : "")\(Int(abs($0)) / 60) min" } }
+            } else {
+                SecondClock { time(at: $0, as: Self.clock) }
             }
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)
+        .accessibilityElement(children: .combine)
     }
+
+    private func time(at date: Date, as text: (TimeInterval) -> String) -> some View {
+        let remaining = timer.remaining(at: date)
+        return Text(text(remaining ?? timer.elapsed(at: date)))
+            .font(.system(size: 14, weight: .bold, design: .monospaced))
+            .foregroundStyle((remaining ?? 0) < 0 ? theme.accent : theme.text)
+    }
+
+    /// "4:07", "1:02:03", or "−2:13" past zero.
+    public static func clock(_ interval: TimeInterval) -> String { TimerList.clock(interval) }
 }
 
 /// The selected blocks up close, a few hours of the day around them: when they start and end, what they hold, and
-/// below, logging or clearing them. The Digital Crown moves the end picked, a block at a time; dragging across the
-/// blocks selects others, and dragging a knob makes what's logged longer or shorter, as on the phone.
+/// below, logging, moving or clearing them. The Digital Crown moves the end picked, a block at a time, or while moving,
+/// all of it; dragging across the blocks selects others, and dragging a knob or what's selected makes what's logged
+/// longer or shorter or moves it, as on the phone. A stack's cards are too small for a finger here, so its activities
+/// are named over the blocks, to pick one of.
 public struct WatchSelectionView: View {
     let snapshot: DaySnapshot
     let theme: MoodTheme
+    /// Whether the current block pulses and, past bedtime, the horror moves.
+    let animates: Bool
     let editor: DayEditor
+    /// The day as it would be with what's selected moved some blocks along.
+    let moved: (Int) -> DaySnapshot
     /// Opens the activities for the selection.
     let log: () -> Void
     /// Called once the selection is cleared.
     let cleared: () -> Void
-    @State private var movesStart: Bool
+    @State private var crownMoves: CrownTarget
     /// The block boundary the crown is at.
     @State private var crown: Double
+    /// How many blocks along the selection has been taken, until it's moved there.
+    @State private var offset = 0
+
+    /// What the Digital Crown moves.
+    public enum CrownTarget: Sendable {
+        case start, end, selection
+    }
 
     public init(
-        snapshot: DaySnapshot, theme: MoodTheme, editor: DayEditor, log: @escaping () -> Void, cleared: @escaping () -> Void,
-        movesStart: Bool = false
+        snapshot: DaySnapshot, theme: MoodTheme, animates: Bool = false, editor: DayEditor,
+        moved: @escaping (Int) -> DaySnapshot, log: @escaping () -> Void, cleared: @escaping () -> Void,
+        crownMoves: CrownTarget = .end
     ) {
         self.snapshot = snapshot
         self.theme = theme
+        self.animates = animates
         self.editor = editor
+        self.moved = moved
         self.log = log
         self.cleared = cleared
-        _movesStart = State(initialValue: movesStart)
+        _crownMoves = State(initialValue: crownMoves)
         let range = editor.selection.wrappedValue
-        _crown = State(initialValue: Double((movesStart ? range?.lowerBound : range?.upperBound) ?? 0))
+        _crown = State(initialValue: Double((crownMoves == .end ? range?.upperBound : range?.lowerBound) ?? 0))
     }
 
     /// The selection, kept on the day as a sleep shift or a new day changes its length.
@@ -193,39 +257,31 @@ public struct WatchSelectionView: View {
         editor.selection.wrappedValue.map { $0.clamped(to: snapshot.cells.indices) }.flatMap { $0.isEmpty ? nil : $0 }
     }
 
+    private var isMoving: Bool { crownMoves == .selection }
+
     public var body: some View {
         if let range {
-            VStack(spacing: 6) {
-                times(range)
+            // While it's being moved, the day is shown as it would be.
+            let shown = isMoving && offset != 0 ? moved(offset) : snapshot
+            let shownRange = isMoving ? range.lowerBound + offset..<range.upperBound + offset : range
+            VStack(spacing: 5) {
+                times(shownRange)
                 description(of: range)
                 GeometryReader { proxy in
                     BlockGridView(
-                        snapshot: snapshot, theme: theme, rows: rows(around: range, fitting: proxy.size), animates: true,
-                        selection: range, selectedLayer: editor.layer.wrappedValue, onDrag: editor.dragged,
-                        onResize: editor.resize.map { _ in { editor.resized($0, to: $1) } }, onSelectLayer: editor.selectLayer)
+                        snapshot: shown, theme: theme, rows: rows(around: shownRange, fitting: proxy.size),
+                        animates: animates, selection: shownRange, selectedLayer: editor.layer.wrappedValue,
+                        onDrag: editor.dragged,
+                        onResize: editor.resize.map { _ in { editor.resized($0, to: $1) } },
+                        onMove: editor.move.map { _ in { editor.moved($0, by: $1) } }, onSelectLayer: editor.selectLayer)
                         .withoutLabel()
+                        .allowsHitTesting(!isMoving)
+                        .accessibilityHidden(true)
                 }
-                HStack(spacing: 6) {
-                    Button(action: log) {
-                        Label(
-                            snapshot.isLogged(anyOf: range) ? "Change" : "Log",
-                            systemImage: snapshot.isLogged(anyOf: range) ? "square.and.pencil" : "plus")
-                            .frame(maxWidth: .infinity)
-                    }
-                    if snapshot.isLogged(anyOf: range) {
-                        Button {
-                            editor.clearSelection()
-                            cleared()
-                        } label: {
-                            Image(systemName: "eraser")
-                        }
-                        .accessibilityLabel("Clear")
-                        .fixedSize()
-                    }
-                }
-                .font(.system(size: 14, weight: .semibold))
-                .buttonBorderShape(.capsule)
-                .controlSize(.small)
+                actions(range)
+                    .font(.system(size: 14, weight: .semibold))
+                    .buttonBorderShape(.capsule)
+                    .controlSize(.small)
             }
             #if os(watchOS)
             .focusable()
@@ -233,27 +289,46 @@ public struct WatchSelectionView: View {
                 $crown, from: 0, through: Double(snapshot.cells.count), by: 1, sensitivity: .low, isContinuous: false,
                 isHapticFeedbackEnabled: true)
             #endif
-            .onChange(of: crown) { move(to: Int(crown.rounded())) }
-            .onChange(of: range) { syncCrown() }
-            .onChange(of: movesStart) { syncCrown() }
+            .onChange(of: crown) { turn(to: Int(crown.rounded())) }
+            .onChange(of: range) {
+                // Something else moved or changed it, such as an undo.
+                offset = 0
+                if isMoving { crownMoves = .end }
+                syncCrown()
+            }
+            .onChange(of: crownMoves) {
+                offset = 0
+                syncCrown()
+            }
         }
     }
+
+    // MARK: When it is
 
     /// When the selection starts and ends, the one the crown moves lit.
     private func times(_ range: Range<Int>) -> some View {
         HStack(spacing: 4) {
-            time(of: range.lowerBound, name: "Start", isPicked: movesStart) { movesStart = true }
+            time(of: range.lowerBound, name: "Start", target: .start)
             Text("–").foregroundStyle(theme.secondaryText)
-            time(of: range.upperBound, name: "End", isPicked: !movesStart) { movesStart = false }
+                .accessibilityHidden(true)
+            time(of: range.upperBound, name: "End", target: .end)
             Spacer(minLength: 0)
+            Text(durationText(blocks: range.count))
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(theme.secondaryText)
+                .minimumScaleFactor(0.7)
         }
         .lineLimit(1)
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func time(of block: Int, name: String, isPicked: Bool, pick: @escaping () -> Void) -> some View {
-        Button(action: pick) {
-            Text(Schedule.clockText(snapshot.status.schedule.clockMinute(ofBlock: block)))
+    private func time(of block: Int, name: String, target: CrownTarget) -> some View {
+        let isPicked = isMoving || crownMoves == target
+        let clock = Schedule.clockText(snapshot.status.schedule.clockMinute(ofBlock: block))
+        return Button {
+            crownMoves = target
+        } label: {
+            Text(clock)
                 .font(.system(size: 18, weight: .bold, design: .rounded).monospacedDigit())
                 .fixedSize()
                 .foregroundStyle(isPicked ? theme.text : theme.secondaryText)
@@ -265,30 +340,134 @@ public struct WatchSelectionView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(name)
+        .accessibilityValue(clock)
+        .accessibilityAddTraits(isPicked ? .isSelected : [])
+        .accessibilityAdjustableAction { direction in
+            if !isMoving { crownMoves = target }
+            turn(to: (isMoving ? block - (target == .end ? range?.count ?? 0 : 0) : block) + (direction == .increment ? 1 : -1))
+        }
+    }
+
+    // MARK: What it holds
+
+    /// What the blocks hold: their one activity, or each of several to pick it out, and under it, its note and when a
+    /// timer ran it.
+    private func description(of range: Range<Int>) -> some View {
+        let cells = snapshot.cells[range]
+        let layer = editor.layer.wrappedValue
+        let held = snapshot.held(in: range)
+        let notes = Set(cells.map { cell in layer.map { cell.layer($0)?.note } ?? cell.note })
+        let isShared = layer != nil || cells.allSatisfy { $0.categoryIDs == cells.first?.categoryIDs }
+        let note = isShared && notes.count == 1 ? notes.first ?? nil : nil
+        let timed = isShared ? snapshot.sessions(of: layer.map { [$0] } ?? held.map(\.id), in: range) : []
+        return VStack(alignment: .leading, spacing: 2) {
+            if held.count > 1 {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 4) {
+                        ForEach(held) { chip($0, isPicked: $0.id == layer, in: range) }
+                    }
+                }
+                .scrollIndicators(.hidden)
+            } else if let category = held.first {
+                Label(snapshot.contents(of: range), systemImage: category.symbol)
+                    .foregroundStyle(theme.color(of: category))
+            } else {
+                Text(snapshot.contents(of: range))
+                    .foregroundStyle(cells.first?.isOvertime == true ? theme.accent : theme.secondaryText)
+            }
+            if note != nil || !timed.isEmpty {
+                HStack(spacing: 6) {
+                    if let note {
+                        Text(note).italic().foregroundStyle(theme.text)
+                    }
+                    if let session = timed.first {
+                        Label(
+                            "\(clock(session.start))–\(clock(session.end))" + (timed.count > 1 ? " +\(timed.count - 1)" : ""),
+                            systemImage: "stopwatch")
+                            .monospacedDigit()
+                            .foregroundStyle(theme.secondaryText)
+                            .layoutPriority(1)
+                    }
+                }
+                .font(.system(size: 11, weight: .medium))
+            }
+        }
+        .font(.system(size: 12, weight: .semibold))
+        .lineLimit(1)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// One activity of several, which a tap picks out, its own stretch and it alone, or puts back with the rest.
+    private func chip(_ category: BlockCategory, isPicked: Bool, in range: Range<Int>) -> some View {
+        Button {
+            if isPicked { editor.dragged(range) } else { pick(category.id, in: range) }
+        } label: {
+            Label(category.name, systemImage: category.symbol)
+                .foregroundStyle(theme.color(of: category))
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background(Capsule().fill(theme.text.opacity(isPicked ? 0.2 : 0.07)))
+                .overlay { if isPicked { Capsule().strokeBorder(theme.text.opacity(0.5)) } }
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(isMoving)
         .accessibilityAddTraits(isPicked ? .isSelected : [])
     }
 
-    /// What the blocks hold, the activity picked out of them or those they all hold, and how long they are.
-    private func description(of range: Range<Int>) -> some View {
-        let cells = snapshot.cells[range]
-        let ids = editor.layer.wrappedValue.map { [$0] } ?? cells.first?.categoryIDs ?? []
-        let isShared = editor.layer.wrappedValue != nil || cells.allSatisfy { $0.categoryIDs == ids }
-        return HStack(spacing: 6) {
-            if !isShared {
-                Text("Several activities").foregroundStyle(theme.secondaryText)
-            } else if ids.isEmpty {
-                Text(cells.first?.phase == .future ? "Nothing planned" : "Unlogged").foregroundStyle(theme.secondaryText)
+    private func pick(_ categoryID: String, in range: Range<Int>) {
+        guard let index = range.first(where: { snapshot.cells[$0].layer(categoryID) != nil }) else { return }
+        let target = snapshot.target(at: index, card: categoryID)
+        if let layer = target.layer { editor.selectLayer(target.range, layer) } else { editor.dragged(target.range) }
+    }
+
+    /// A timer's exact time, "10:03".
+    private func clock(_ date: Date) -> String {
+        date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
+    }
+
+    // MARK: What to do with it
+
+    @ViewBuilder private func actions(_ range: Range<Int>) -> some View {
+        let isLogged = snapshot.isLogged(anyOf: range)
+        HStack(spacing: 6) {
+            if isMoving {
+                Button("Cancel") { crownMoves = .end }
+                Button {
+                    let offset = offset
+                    crownMoves = .end
+                    if offset != 0 { editor.moved(range, by: offset) }
+                } label: {
+                    Text("Move").frame(maxWidth: .infinity)
+                }
+                .disabled(offset == 0)
             } else {
-                ForEach(ids.compactMap { snapshot.categories[$0] }) { category in
-                    Label(category.name, systemImage: category.symbol).foregroundStyle(theme.color(of: category))
+                Button(action: log) {
+                    Label(isLogged ? "Edit" : "Log", systemImage: isLogged ? "square.and.pencil" : "plus")
+                        .frame(maxWidth: .infinity)
+                }
+                .accessibilityLabel(isLogged ? "Edit Blocks" : "Log Blocks")
+                if isLogged {
+                    if editor.move != nil {
+                        Button {
+                            crownMoves = .selection
+                        } label: {
+                            Image(systemName: "arrow.left.and.right")
+                        }
+                        .accessibilityLabel("Move Blocks")
+                        .fixedSize()
+                    }
+                    Button {
+                        editor.clearSelection()
+                        cleared()
+                    } label: {
+                        Image(systemName: "eraser")
+                    }
+                    .accessibilityLabel("Clear Blocks")
+                    .fixedSize()
                 }
             }
-            Spacer(minLength: 4)
-            Text(durationText(blocks: range.count))
-                .foregroundStyle(theme.secondaryText)
-                .layoutPriority(1)
         }
-        .font(.system(size: 12, weight: .semibold))
         .lineLimit(1)
         .minimumScaleFactor(0.7)
     }
@@ -301,24 +480,116 @@ public struct WatchSelectionView: View {
         let side = (size.width - labels) / (BlockGridView.contentWidth(of: snapshot, blockSize: 1) - labels)
         // A little shorter than the blocks need still counts, as they shrink to fit.
         let count = max(3, Int(size.height / max(1, side * (1 + GridLayout.gapRatio)) + 0.4))
-        let slot = (movesStart ? range.lowerBound : range.upperBound - 1) + snapshot.status.schedule.gridOffset
-        let start = max(0, min(slot / Schedule.blocksPerHour - (movesStart ? count / 3 : count / 2), total - count))
+        let slot = (crownMoves == .end ? range.upperBound - 1 : range.lowerBound) + snapshot.status.schedule.gridOffset
+        let start = max(0, min(slot / Schedule.blocksPerHour - (crownMoves == .end ? count / 2 : count / 3), total - count))
         return start..<min(total, start + count)
     }
 
-    /// Takes the end picked to `boundary`. It stops at the other: a selection is at least one block.
-    private func move(to boundary: Int) {
+    // MARK: The crown
+
+    /// Takes what the crown moves to `boundary`. An end stops at the other, as a selection is at least one block, and
+    /// all of it at either end of the day.
+    private func turn(to boundary: Int) {
         guard let range else { return }
-        let moved = movesStart
-            ? max(0, min(boundary, range.upperBound - 1))..<range.upperBound
-            : range.lowerBound..<min(max(boundary, range.lowerBound + 1), snapshot.cells.count)
-        if moved != range { editor.dragged(moved) }
+        switch crownMoves {
+        case .start: select(max(0, min(boundary, range.upperBound - 1))..<range.upperBound)
+        case .end: select(range.lowerBound..<min(max(boundary, range.lowerBound + 1), snapshot.cells.count))
+        case .selection:
+            offset = min(max(boundary - range.lowerBound, -range.lowerBound), snapshot.cells.count - range.upperBound)
+        }
+    }
+
+    /// Selects `new`, still just the activity picked out while all of it holds that.
+    private func select(_ new: Range<Int>) {
+        guard new != range else { return }
+        if let layer = editor.layer.wrappedValue, snapshot.cells[new].allSatisfy({ $0.layer(layer) != nil }) {
+            editor.selectLayer(new, layer)
+        } else {
+            editor.dragged(new)
+        }
     }
 
     private func syncCrown() {
         guard let range else { return }
-        let boundary = movesStart ? range.lowerBound : range.upperBound
+        let boundary = crownMoves == .end ? range.upperBound : range.lowerBound + offset
         if Int(crown.rounded()) != boundary { crown = Double(boundary) }
+    }
+}
+
+extension DaySnapshot {
+    /// "12:00–12:30".
+    fileprivate func times(of range: Range<Int>) -> String {
+        let clock = { (block: Int) in Schedule.clockText(status.schedule.clockMinute(ofBlock: block)) }
+        return "\(clock(range.lowerBound))–\(clock(range.upperBound))"
+    }
+
+    /// Every activity in `range`, in the order they come, the bottom of a stack first.
+    fileprivate func held(in range: Range<Int>) -> [BlockCategory] {
+        var seen = Set<String>()
+        return cells[range].flatMap(\.categoryIDs).filter { seen.insert($0).inserted }.compactMap { categories[$0] }
+    }
+
+    /// What `range` holds in words, "Commute + Podcast" or "Lunch (planned)", or else what kind of empty it is.
+    fileprivate func contents(of range: Range<Int>) -> String {
+        let held = held(in: range)
+        let first = cells[range.lowerBound]
+        if !held.isEmpty { return held.map(\.name).joined(separator: " + ") + (first.phase == .future ? " (planned)" : "") }
+        if first.isOvertime { return "Past bedtime" }
+        return first.phase == .future ? first.isWindDown ? "Wind down" : "Nothing planned" : "Unlogged"
+    }
+}
+
+/// The note on the selected blocks that are logged, or on the activity picked out of them, to type, dictate or write by
+/// hand. There is none to edit while none are logged.
+public struct WatchNoteField: View {
+    let snapshot: DaySnapshot
+    let editor: DayEditor
+
+    public init(snapshot: DaySnapshot, editor: DayEditor) {
+        self.snapshot = snapshot
+        self.editor = editor
+    }
+
+    public var body: some View {
+        if let range = editor.selection.wrappedValue {
+            let layer = editor.layer.wrappedValue
+            let logged = snapshot.cells[range.clamped(to: snapshot.cells.indices)].compactMap { cell in
+                layer.map { cell.layer($0) } ?? cell.layers.last
+            }
+            if !logged.isEmpty {
+                let notes = Set(logged.map(\.note))
+                Field(note: notes.count == 1 ? notes.first ?? nil : nil, isMixed: notes.count > 1) {
+                    editor.annotated(range, $0)
+                }
+                // A new selection starts a new edit.
+                .id("\(range)\(layer ?? "")")
+            }
+        }
+    }
+
+    private struct Field: View {
+        let note: String?
+        /// The blocks hold different notes; typing one replaces them all.
+        let isMixed: Bool
+        let save: (String?) -> Void
+        @State private var text: String
+
+        init(note: String?, isMixed: Bool, save: @escaping (String?) -> Void) {
+            self.note = note
+            self.isMixed = isMixed
+            self.save = save
+            _text = State(initialValue: note ?? "")
+        }
+
+        var body: some View {
+            TextField(isMixed ? "Several notes" : "Add a note", text: $text)
+                .onSubmit {
+                    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                    // Leaving a mixed field empty keeps the notes it had.
+                    guard trimmed != (note ?? ""), !(isMixed && trimmed.isEmpty) else { return }
+                    save(trimmed.isEmpty ? nil : trimmed)
+                }
+        }
     }
 }
 
@@ -339,24 +610,30 @@ extension BlockGridView {
 }
 
 /// What to log or time: the starred activities, then each group's; in a track without groups, all of it. Search finds
-/// any of them, by dictation or typed.
+/// any of them, by dictation or typed. Swiping one stars or unstars it.
 public struct WatchActivityList<Header: View>: View {
     let snapshot: DaySnapshot
     let theme: MoodTheme
     /// The activities ticked: what the blocks hold, or what has a timer going.
     let marked: Set<String>
+    /// The activities that can't be picked, and why.
+    let unavailable: (ids: Set<String>, reason: String)?
+    let toggleFavorite: ((String) -> Void)?
     let choose: (String) -> Void
     let header: Header
     @State private var query = ""
 
     /// `header` goes over the activities, for what's set along with picking one.
     public init(
-        snapshot: DaySnapshot, theme: MoodTheme, marked: Set<String> = [], choose: @escaping (String) -> Void,
-        @ViewBuilder header: () -> Header
+        snapshot: DaySnapshot, theme: MoodTheme, marked: Set<String> = [],
+        unavailable: (ids: Set<String>, reason: String)? = nil, toggleFavorite: ((String) -> Void)? = nil,
+        choose: @escaping (String) -> Void, @ViewBuilder header: () -> Header
     ) {
         self.snapshot = snapshot
         self.theme = theme
         self.marked = marked
+        self.unavailable = unavailable
+        self.toggleFavorite = toggleFavorite
         self.choose = choose
         self.header = header()
     }
@@ -398,12 +675,19 @@ public struct WatchActivityList<Header: View>: View {
 
     private func rows(_ categories: [BlockCategory]) -> some View {
         ForEach(categories) { category in
+            let isStarred = snapshot.favorites.contains { $0.id == category.id }
+            let isUnavailable = unavailable?.ids.contains(category.id) ?? false
             Button {
                 choose(category.id)
             } label: {
                 HStack {
                     Label {
-                        Text(category.name)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(category.name)
+                            if isUnavailable, let unavailable {
+                                Text(unavailable.reason).font(.caption2).foregroundStyle(theme.secondaryText)
+                            }
+                        }
                     } icon: {
                         Image(systemName: category.symbol).foregroundStyle(theme.color(of: category))
                     }
@@ -411,6 +695,16 @@ public struct WatchActivityList<Header: View>: View {
                     if marked.contains(category.id) {
                         Image(systemName: "checkmark").foregroundStyle(theme.secondaryText)
                     }
+                }
+            }
+            .disabled(isUnavailable)
+            .accessibilityAddTraits(marked.contains(category.id) ? .isSelected : [])
+            .swipeActions(edge: .trailing) {
+                if let toggleFavorite {
+                    Button(isStarred ? "Unstar" : "Star", systemImage: isStarred ? "star.slash" : "star") {
+                        toggleFavorite(category.id)
+                    }
+                    .tint(.yellow)
                 }
             }
         }

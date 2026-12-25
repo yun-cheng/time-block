@@ -7,18 +7,29 @@ import TimeBlockUI
 struct DayScreen: View {
     @Bindable var model: AppModel
     @Environment(\.isLuminanceReduced) private var isLuminanceReduced
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
     /// The watch gives views no undo manager, so the app keeps one.
     @State private var undoManager = UndoManager()
-    @State private var canUndo = false
-    @State private var canRedo = false
+    /// What Undo and Redo would do now ("Undo Move Blocks"), nil when there's nothing to.
+    @State private var undoTitle: String?
+    @State private var redoTitle: String?
     /// Whether the offer to undo the last change shows, and what will take it away.
     @State private var showsUndoToast = false
     @State private var undoToastHiding: Task<Void, Never>?
-    @State private var showsActivities = false
-    @State private var showsTimerScreen = false
-    @State private var showsSettings = false
+    @State private var sheet: Sheet?
     /// The timer tapped, to stop or delete.
     @State private var tappedTimer: LiveTimer?
+    /// The timer to delete once that's confirmed.
+    @State private var deleting: LiveTimer?
+
+    /// What opens over the day.
+    private enum Sheet: String, Identifiable {
+        case activities, timer, day, settings
+        var id: String { rawValue }
+    }
+
+    /// Whether the current block pulses and, past bedtime, the horror moves. Dimmed on the wrist, nothing does.
+    private var animates: Bool { !isLuminanceReduced && !reducesMotion }
 
     var body: some View {
         NavigationStack {
@@ -31,16 +42,33 @@ struct DayScreen: View {
             .navigationDestination(isPresented: isSelecting) {
                 selection
             }
-            .sheet(isPresented: $showsTimerScreen) { TimerScreen(model: model, isOpen: $showsTimerScreen) }
-            .sheet(isPresented: $showsSettings) { SettingsScreen(model: model) }
             .confirmationDialog(
-                tappedTimer.map { name(of: $0) } ?? "", isPresented: Binding { tappedTimer != nil } set: { if !$0 { tappedTimer = nil } },
-                titleVisibility: .visible, presenting: tappedTimer
+                tappedTimer.map { name(of: $0) } ?? "", isPresented: isPresented($tappedTimer), titleVisibility: .visible,
+                presenting: tappedTimer
             ) { timer in
-                Button("Stop and Log") { model.stopTimer(timer.id) }
-                Button("Delete", role: .destructive) { model.deleteTimer(timer.id) }
-            } message: { _ in
-                Text("Deleting it leaves what it ran unlogged.")
+                Button("Stop") { model.stopTimer(timer.id) }
+                Button("Delete", role: .destructive) { deleting = timer }
+            }
+        }
+        .alert(
+            "Delete the \(deleting.map { name(of: $0) } ?? "") timer?", isPresented: isPresented($deleting),
+            presenting: deleting
+        ) { timer in
+            Button("Delete", role: .destructive) { model.deleteTimer(timer.id) }
+            Button("Cancel", role: .cancel) {}
+        } message: { timer in
+            Text("The \(WatchTimerRow.clock(timer.elapsed(at: .now))) it has run won't be logged.")
+        }
+        .sheet(item: $sheet) { sheet in
+            switch sheet {
+            case .activities:
+                LogScreen(model: model, editor: editor) {
+                    self.sheet = nil
+                    model.selection = nil
+                }
+            case .timer: TimerScreen(model: model) { self.sheet = nil }
+            case .day: DayPickerScreen(model: model) { self.sheet = nil }
+            case .settings: SettingsScreen(model: model)
             }
         }
         // Dimmed on the wrist, nothing moves.
@@ -54,11 +82,15 @@ struct DayScreen: View {
         .onChange(of: model.settings) { updateUndo() }
     }
 
+    private func isPresented<Item>(_ item: Binding<Item?>) -> Binding<Bool> {
+        Binding { item.wrappedValue != nil } set: { if !$0 { item.wrappedValue = nil } }
+    }
+
     private func day(_ snapshot: DaySnapshot) -> some View {
         let theme = MoodTheme(mood: snapshot.mood, colorScheme: .dark)
         return ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                WatchDayView(snapshot: snapshot, theme: theme, animates: !isLuminanceReduced, editor: editor)
+                WatchDayView(snapshot: snapshot, theme: theme, animates: animates, editor: editor)
                     .containerRelativeFrame(.vertical)
                 if model.isShowingToday {
                     timers(theme: theme)
@@ -70,19 +102,24 @@ struct DayScreen: View {
         }
         .overlay(alignment: .bottom) { undoToast }
         .containerBackground(for: .navigation) {
-            // It flickers past bedtime.
-            AnimatedBackground(theme: theme, animates: !isLuminanceReduced)
+            background(theme)
         }
     }
 
     /// The view shown, or the day when it isn't today.
     private var title: String {
-        guard !model.isShowingToday else { return model.settings.track.name }
-        return dayTitle
+        model.isShowingToday ? model.settings.track.name : dayTitle
     }
 
-    private var dayTitle: String {
-        (DayID.date(model.shownDay) ?? .now).formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+    private var dayTitle: String { model.title(of: model.shownDay) }
+
+    /// The day's background, which flickers past bedtime. Dimmed on the wrist, it's black.
+    @ViewBuilder private func background(_ theme: MoodTheme) -> some View {
+        if isLuminanceReduced {
+            Color.black
+        } else {
+            AnimatedBackground(theme: theme, animates: animates)
+        }
     }
 
     // MARK: Logging
@@ -91,7 +128,8 @@ struct DayScreen: View {
         DayEditor(
             tool: $model.tool, selection: $model.selection, layer: $model.selectedLayer,
             paint: { model.set($0, to: $1.categoryID, layer: $2) }, toggle: { model.toggle($0, $1) },
-            resize: { model.resize($0, to: $1, layer: $2) })
+            annotate: { model.setNote($1, for: $0, layer: $2) }, toggleFavorite: model.toggleFavorite,
+            resize: { model.resize($0, to: $1, layer: $2) }, move: { model.move($0, by: $1, layer: $2) })
     }
 
     /// The blocks up close show as long as some are selected; going back drops the selection.
@@ -104,45 +142,17 @@ struct DayScreen: View {
             let snapshot = model.shownSnapshot(at: context.date)
             let theme = MoodTheme(mood: snapshot.mood, colorScheme: .dark)
             WatchSelectionView(
-                snapshot: snapshot, theme: theme, editor: editor,
-                log: {
-                    model.tool = .normal
-                    showsActivities = true
+                snapshot: snapshot, theme: theme, animates: animates, editor: editor,
+                moved: { offset in
+                    guard let range = model.selection else { return snapshot }
+                    return model.shownSnapshot(at: context.date, moving: range, by: offset, layer: model.selectedLayer)
                 },
-                cleared: { model.selection = nil })
+                log: { sheet = .activities }, cleared: { model.selection = nil })
                 .padding(.horizontal, 4)
-                .containerBackground(for: .navigation) {
-                    AnimatedBackground(theme: theme, animates: !isLuminanceReduced)
-                }
+                // Over the blocks, clear of what's under them to tap.
+                .overlay(alignment: .bottom) { undoToast.padding(.bottom, 38) }
+                .containerBackground(for: .navigation) { background(theme) }
         }
-        .sheet(isPresented: $showsActivities) { activities }
-    }
-
-    /// The activities to log the selection as. Picking one goes back to the day, which offers to undo it.
-    private var activities: some View {
-        let snapshot = model.shownSnapshot(at: .now)
-        let theme = MoodTheme(mood: snapshot.mood, colorScheme: .dark)
-        let isLogged = model.selection.map(snapshot.isLogged(anyOf:)) ?? false
-        return NavigationStack {
-            WatchActivityList(snapshot: snapshot, theme: theme, marked: held(in: snapshot)) { id in
-                editor.picked(id)
-                showsActivities = false
-                model.selection = nil
-            } header: {
-                if isLogged {
-                    Toggle("Add to what's there", isOn: Binding { model.tool == .add } set: { model.tool = $0 ? .add : .normal })
-                }
-            }
-            .navigationTitle("Log")
-        }
-    }
-
-    /// The activities every selected block holds.
-    private func held(in snapshot: DaySnapshot) -> Set<String> {
-        guard let range = model.selection else { return [] }
-        let cells = snapshot.cells[range.clamped(to: snapshot.cells.indices)]
-        guard let first = cells.first else { return [] }
-        return cells.dropFirst().reduce(Set(first.categoryIDs)) { $0.intersection($1.categoryIDs) }
     }
 
     // MARK: Timers
@@ -157,7 +167,7 @@ struct DayScreen: View {
                 }
             }
             Button {
-                showsTimerScreen = true
+                sheet = .timer
             } label: {
                 Label("Start Timer", systemImage: "stopwatch")
                     .font(.system(size: 14, weight: .semibold))
@@ -201,15 +211,15 @@ struct DayScreen: View {
                 }
                 .accessibilityLabel("Previous Day")
                 .fixedSize()
-                // The day shown, and the way back to today from another.
                 Button {
-                    model.showToday()
+                    sheet = .day
                 } label: {
-                    Text(model.isShowingToday ? dayTitle : "Today")
+                    Text(dayTitle)
                         .minimumScaleFactor(0.7)
                         .frame(maxWidth: .infinity)
                 }
-                .disabled(model.isShowingToday)
+                .accessibilityLabel("Go to a Day")
+                .accessibilityValue(dayTitle)
                 Button {
                     model.showDay(1)
                 } label: {
@@ -218,19 +228,27 @@ struct DayScreen: View {
                 .accessibilityLabel("Next Day")
                 .fixedSize()
             }
+            if !model.isShowingToday {
+                Button {
+                    model.showToday()
+                } label: {
+                    Text("Today").frame(maxWidth: .infinity)
+                }
+                .accessibilityLabel("Go to Today")
+            }
             HStack(spacing: 6) {
                 Button(action: undo) {
                     Image(systemName: "arrow.uturn.backward").frame(maxWidth: .infinity)
                 }
-                .accessibilityLabel("Undo")
-                .disabled(!canUndo)
+                .accessibilityLabel(undoTitle ?? "Undo")
+                .disabled(undoTitle == nil)
                 Button(action: redo) {
                     Image(systemName: "arrow.uturn.forward").frame(maxWidth: .infinity)
                 }
-                .accessibilityLabel("Redo")
-                .disabled(!canRedo)
+                .accessibilityLabel(redoTitle ?? "Redo")
+                .disabled(redoTitle == nil)
                 Button {
-                    showsSettings = true
+                    sheet = .settings
                 } label: {
                     Image(systemName: "gearshape").frame(maxWidth: .infinity)
                 }
@@ -243,12 +261,17 @@ struct DayScreen: View {
         .buttonBorderShape(.capsule)
     }
 
-    /// Offers to take back the last change for a few seconds after it, over the day.
+    /// Offers to take back the last change for a few seconds after it, or put back the one just undone.
     @ViewBuilder private var undoToast: some View {
-        if showsUndoToast {
-            Button(action: undo) {
-                Label("Undo", systemImage: "arrow.uturn.backward")
+        let isRedo = model.lastChange?.kind == .undone
+        if showsUndoToast, let title = isRedo ? redoTitle : undoTitle {
+            Button {
+                if isRedo { redo() } else { undo() }
+            } label: {
+                Label(title, systemImage: isRedo ? "arrow.uturn.forward" : "arrow.uturn.backward")
                     .font(.system(size: 14, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
                     .background(.regularMaterial, in: Capsule())
@@ -267,19 +290,17 @@ struct DayScreen: View {
     }
 
     private func updateUndo() {
-        canUndo = undoManager.canUndo
-        canRedo = undoManager.canRedo
+        undoTitle = undoManager.canUndo ? undoManager.undoMenuItemTitle : nil
+        redoTitle = undoManager.canRedo ? undoManager.redoMenuItemTitle : nil
     }
 
     private func showUndoToast() {
         undoToastHiding?.cancel()
-        let isMade = model.lastChange?.kind == .made
-        withAnimation(.snappy) { showsUndoToast = isMade }
-        guard isMade else { return }
+        withAnimation(reducesMotion ? nil : .snappy) { showsUndoToast = true }
         undoToastHiding = Task {
             try? await Task.sleep(for: .seconds(5))
             guard !Task.isCancelled else { return }
-            withAnimation(.snappy) { showsUndoToast = false }
+            withAnimation(reducesMotion ? nil : .snappy) { showsUndoToast = false }
         }
     }
 }
