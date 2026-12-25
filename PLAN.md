@@ -32,15 +32,19 @@ If you're still up at 01:30, that is still *today*, 2.5 h past bedtime → `−3
 ```
 TimeBlockPackage/          shared Swift package
 ├── TimeBlockKit           models, block math, schedule logic, settings, sample data (pure Foundation)
-├── TimeBlockUI            SwiftUI views shared by app, widget and (later) watch: grid, ring, counter, themes
+├── TimeBlockUI            SwiftUI views shared by app, widget and watch: grid, ring, counter, themes
 └── TimeBlockPrototype     M0 playground: time slider + widget previews; `--render` writes PNGs
 
 TimeBlock.xcodeproj        depends on TimeBlockPackage; source folders sync automatically
 ├── TimeBlockApp/          Mac app: day window with a settings panel (⌘,), menu bar extra
+├── TimeBlockShared/       the model behind the app and the watch app
 ├── TimeBlockWidget/       WidgetKit extension (small / medium / large), view picked per widget
+├── TimeBlockWatch/        watch app, a scheme of its own: not embedded in the iPhone app yet
+├── TimeBlockWatchWidget/  its complications
+├── TimeBlockWidgetShared/ the timeline behind the widget and the complications
 └── Config/                entitlements, widget Info.plist
 
-Later: watchOS app + complications + Smart Stack widget; Android in a Gradle project of its own (below)
+Android in a Gradle project of its own (below)
 ```
 
 - App + widget share data through an **App Group** container (settings and day logs live there).
@@ -458,7 +462,7 @@ matters more. Either way the Watch gets its days through the iPhone.
 | M5 | **Sleep‑shift plan** | stepped bedtime schedule drives the grid | ✅ done (Settings ▸ Sleep Shift); jet lag later |
 | M6 | **Calendar import** | events show as pre‑logged blocks | |
 | M7 | **Interactive widget buttons + Mac activity hints** | 1‑tap log from the widget; grey blocks show "Away / Coding / Call" suggestions | |
-| M8 | **iPhone + Apple Watch** | watch app, complications, Smart Stack, location and motion data | 🟡 the app and widget run on iPhone and iPad, tried in the iPhone simulator; the Watch, location and motion left |
+| M8 | **iPhone + Apple Watch** | watch app, complications, Smart Stack, location and motion data | 🟡 the app and widget run on iPhone and iPad, tried in the iPhone simulator; the watch app and complications build, to be tried on a watch; location and motion left |
 | M9 | **Android** (§2) | the Android app logs a day as the iPhone app does, with its widget and notifications; `fixtures/` pass in Swift and Kotlin | 🟡 the Kotlin core done, passing the Swift tests and both apps' fixtures; the app shows today's grid and logs ranges from a palette, saved per day; other days, settings, timers, notifications and the widget left |
 | M10 | **Sync** (§4) | Mac, iPhone, iPad, Watch and Android show the same days, settings and timers; edits made offline on two devices merge block by block | |
 
