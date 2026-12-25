@@ -23,7 +23,7 @@ object DayID {
     fun string(date: LocalDate): String = date.toString()
 
     fun string(instant: Instant, zone: ZoneId = ZoneId.systemDefault()): String =
-        LocalDate.ofInstant(instant, zone).toString()
+        instant.atZone(zone).toLocalDate().toString()
 
     fun adding(days: Int, day: String): String? = date(day)?.plusDays(days.toLong())?.toString()
 
