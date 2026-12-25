@@ -18,3 +18,4 @@ rootProject.name = "TimeBlock"
 include(":core")
 include(":shared")
 include(":app")
+include(":wear")

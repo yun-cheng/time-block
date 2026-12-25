@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">TimeBlock</string>
+    <string name="widget_description">Your waking day in 5-minute blocks. Its settings switch between Activity and Body.</string>
 </resources>

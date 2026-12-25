@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">TimeBlock</string>
+    <string name="tile_description">Blocks left before bedtime, and what\'s on now.</string>
+    <string name="complication_name">Blocks left</string>
+</resources>
