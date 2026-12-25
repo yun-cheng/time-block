@@ -3,4 +3,9 @@
     <style name="Theme.TimeBlock" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">#FFFAFAF8</item>
     </style>
+
+    <!-- The widget's settings, over the home screen. -->
+    <style name="Theme.TimeBlock.Dialog" parent="android:Theme.Material.Light.Dialog.NoActionBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
 </resources>

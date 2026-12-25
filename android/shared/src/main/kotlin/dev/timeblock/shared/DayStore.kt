@@ -7,6 +7,7 @@ import dev.timeblock.core.DaySnapshot
 import dev.timeblock.core.LiveTimer
 import dev.timeblock.core.LogStore
 import dev.timeblock.core.TimeBlockJson
+import dev.timeblock.core.Track
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
 import java.io.File
@@ -46,10 +47,10 @@ class DayStore(context: Context) {
 
     fun savedDays(): List<String> = logs.savedDays()
 
-    /** The day at [at] as saved, for what shows it without the app open. */
-    fun snapshot(at: Instant = Instant.now()): DaySnapshot {
+    /** The day at [at] as saved, for what shows it without the app open: in [track], or else the app's view. */
+    fun snapshot(at: Instant = Instant.now(), track: Track? = null): DaySnapshot {
         val settings = loadSettings()
-        return settings.snapshot(at, loadPlanned(settings.dayID(at), settings), timers = loadTimers())
+        return settings.snapshot(at, loadPlanned(settings.dayID(at), settings), track, timers = loadTimers())
     }
 
     /** What [file] holds, or null when there's none. One that can't be read is moved aside, so saving doesn't write
