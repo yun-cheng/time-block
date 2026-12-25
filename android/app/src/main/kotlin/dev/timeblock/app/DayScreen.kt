@@ -26,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -57,6 +58,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -92,7 +94,8 @@ fun DayScreen(model: DayModel, isDark: Boolean) {
     }
     val time = animationClock(snapshot.mood >= Mood.DREAD && !reducesMotion())
 
-    MaterialTheme(colorScheme(theme, isDark)) {
+    // The day sets its own type; Material's lines are further apart.
+    DayTheme(theme, isDark) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val hasRoom = maxWidth >= roomForSettings
             val isBeside = hasRoom && showsSettings
@@ -137,6 +140,11 @@ fun DayScreen(model: DayModel, isDark: Boolean) {
         }
         if (showsTimerDialog) TimerDialog(model, theme, onDismiss = { showsTimerDialog = false })
     }
+}
+
+@Composable
+private fun DayTheme(theme: MoodTheme, isDark: Boolean, content: @Composable () -> Unit) {
+    MaterialTheme(colorScheme(theme, isDark)) { ProvideTextStyle(TextStyle.Default, content) }
 }
 
 /** The system's own controls (menus, dialogs, the calendar) in the day's colors. */

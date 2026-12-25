@@ -325,7 +325,7 @@ fun BlockGrid(
         val labeled = edit.labeled
         if (labeled != null && menu == null) {
             FloatingLabel(
-                labeled.lowerBound, labelX, labelBounds, layoutOf = { metrics.layout(it, labelWidth) },
+                labeled, labelX, labelBounds, layoutOf = { metrics.layout(it, labelWidth) },
             ) { label(edit, labeled, drag == null && labeled == model.selection) }
         }
         menu?.let { (point, target) ->
@@ -367,11 +367,12 @@ private fun Modifier.gridSemantics(model: DayModel, snapshot: DaySnapshot): Modi
     )
 }
 
-/** [content] just above block [first], on the top row too, where it floats over what's above the grid. Across, it's
- *  centered on [x] in the grid, but always inside [bounds]. */
+/** [content] just above the first block of [range], on the top row too, where it floats over what's above the grid, or
+ *  under the last one where there's no room above. Across, it's centered on [x] in the grid, but always inside
+ *  [bounds]. */
 @Composable
 private fun FloatingLabel(
-    first: Int, x: Float, bounds: () -> Rect?, layoutOf: (Size) -> GridLayout, content: @Composable () -> Unit,
+    range: Span, x: Float, bounds: () -> Rect?, layoutOf: (Size) -> GridLayout, content: @Composable () -> Unit,
 ) {
     Layout(content, Modifier.fillMaxSize()) { measurables, constraints ->
         val room = bounds()
@@ -383,9 +384,12 @@ private fun FloatingLabel(
             val left = room?.let { it.left - origin.x } ?: 0f
             val right = room?.let { it.right - origin.x } ?: constraints.maxWidth.toFloat()
             val top = room?.let { it.top - origin.y } ?: Float.NEGATIVE_INFINITY
+            val above = grid.frame(range.lowerBound).top - grid.gap - placeable.height
+            val below = grid.frame(range.upperBound - 1).bottom + grid.gap
+            val isRoomBelow = room == null || below + placeable.height <= room.bottom - origin.y
             placeable.place(
                 (x - placeable.width / 2f).coerceIn(left, max(left, right - placeable.width)).roundToInt(),
-                max(top, grid.frame(first).top - grid.gap - placeable.height).roundToInt(),
+                (if (above < top && isRoomBelow) below else max(top, above)).roundToInt(),
                 zIndex = 1f)
         }
     }
