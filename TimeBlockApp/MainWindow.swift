@@ -108,6 +108,8 @@ struct MainWindow: View {
         }
         // Under the status bar and the home indicator too.
         .background(MoodBackground(theme: theme).ignoresSafeArea())
+        // Past bedtime the day is dark whatever the device is, and the status bar has to show on it.
+        .preferredColorScheme(theme.mood >= .uneasy ? .dark : nil)
         .overlay(alignment: .bottom) { undoToast }
         .overlay {
             if showsTimerStarter {

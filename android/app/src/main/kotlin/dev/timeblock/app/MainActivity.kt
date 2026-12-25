@@ -13,6 +13,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import androidx.core.view.WindowCompat
+import dev.timeblock.core.Mood
 import dev.timeblock.shared.DayModel
 import kotlinx.coroutines.delay
 
@@ -37,7 +39,16 @@ class MainActivity : ComponentActivity() {
             val notifies = model.timers.any { it.countdown != null } || settings.notifiesWindDown ||
                 settings.notifiesBedtime || settings.templates.any { it.notifies }
             LaunchedEffect(notifies) { if (notifies) askToNotifyOnce() }
-            DayScreen(model, isSystemInDarkTheme())
+            val isDark = isSystemInDarkTheme()
+            // Past bedtime the day is dark whatever the system is, and the bars' icons have to show on it.
+            val isLight = !isDark && model.snapshot.mood < Mood.UNEASY
+            LaunchedEffect(isLight) {
+                WindowCompat.getInsetsController(window, window.decorView).run {
+                    isAppearanceLightStatusBars = isLight
+                    isAppearanceLightNavigationBars = isLight
+                }
+            }
+            DayScreen(model, isDark)
         }
     }
 
