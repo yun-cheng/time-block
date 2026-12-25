@@ -313,7 +313,7 @@ public struct DayView: View {
                 timerList(theme: theme)
             }
             StoryBar(snapshot: snapshot, theme: theme)
-            Legend(snapshot: snapshot, theme: theme, limit: 4, fontSize: 11)
+            Legend(snapshot: snapshot, theme: theme, limit: 4, fontSize: 11, wraps: true)
         }
         // One column as wide as the blocks, so the counter, stats, timers and legend line up with them.
         .frame(width: BlockGridView.contentWidth(of: snapshot, blockSize: blockSize))
