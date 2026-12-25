@@ -9,7 +9,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
-import android.view.View
 import android.widget.RemoteViews
 import androidx.core.content.edit
 import dev.timeblock.app.MainActivity
@@ -123,14 +122,11 @@ class DayWidget : AppWidgetProvider() {
                 WidgetDrawing(snapshot, isDark, size.first, size.second, scale).bitmap(corners)
             }
             // Light and dark both go along, and the home screen's own layout shows the one for its mode. Past bedtime
-            // they're the same.
-            views.setImageViewBitmap(R.id.widget_light, draw(false))
-            if (snapshot.mood <= Mood.WIND_DOWN) {
-                views.setImageViewBitmap(R.id.widget_dark, draw(true))
-            } else {
-                views.setViewVisibility(R.id.widget_light, View.VISIBLE)
-                views.setViewVisibility(R.id.widget_dark, View.GONE)
-            }
+            // they're the same picture, sent once. Neither is hidden here: the home screen keeps the views it has, so
+            // that would last into the day after.
+            val light = draw(false)
+            views.setImageViewBitmap(R.id.widget_light, light)
+            views.setImageViewBitmap(R.id.widget_dark, if (snapshot.mood <= Mood.WIND_DOWN) draw(true) else light)
             views.setContentDescription(android.R.id.background, description(snapshot))
             views.setOnClickPendingIntent(
                 android.R.id.background,
