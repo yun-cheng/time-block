@@ -293,7 +293,8 @@ data class GridMarks(
     }
 
     /** Blocks between the wider gaps, or null when there are none. */
-    val blocksPerGroup: Int? get() = if (gapMinutes > 0) gapMinutes / Schedule.BLOCK_MINUTES else null
+    val blocksPerGroup: Int? 
+        get() = if (gapMinutes >= Schedule.BLOCK_MINUTES) gapMinutes / Schedule.BLOCK_MINUTES else null
 
     /** The minutes past the hour written above the grid; the hour labels stand for :00. */
     val labeledMinutes: List<Int>
