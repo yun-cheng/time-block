@@ -24,14 +24,15 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -144,7 +145,9 @@ fun DayScreen(model: DayModel, isDark: Boolean) {
 
 @Composable
 private fun DayTheme(theme: MoodTheme, isDark: Boolean, content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme(theme, isDark)) { ProvideTextStyle(TextStyle.Default, content) }
+    MaterialTheme(colorScheme(theme, isDark)) {
+        CompositionLocalProvider(LocalTextStyle provides TextStyle.Default, content = content)
+    }
 }
 
 /** The system's own controls (menus, dialogs, the calendar) in the day's colors. */
