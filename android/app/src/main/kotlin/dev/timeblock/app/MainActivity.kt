@@ -22,8 +22,8 @@ import kotlinx.coroutines.delay
 class MainActivity : ComponentActivity() {
     private val model: DayModel by viewModels()
 
-    // Whatever the answer, alarms are set all the same, and show only with leave to. Left without one, as when the app is
-    // opened again over the question, it's asked again the next time the app starts.
+    // Whatever the answer, alarms are set all the same, and show only with leave to. Left without one, as when the app
+    // is opened again over the question, it's asked again the next time the app starts.
     private val askToNotify = registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
         // It's only launched where there is one to ask.
         @SuppressLint("InlinedApi")
