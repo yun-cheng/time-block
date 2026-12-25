@@ -27,6 +27,8 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -42,6 +44,7 @@ import dev.timeblock.core.Schedule
 import dev.timeblock.core.Span
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /** Room left of the blocks for the hour labels. */
 private val labelWidth = 24.dp
@@ -73,6 +76,8 @@ fun BlockGrid(
     onSelect: (Span, String?) -> Unit,
     onDeselect: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Shown floating just above the first block of the selection, or of the drag making one. */
+    label: (@Composable (range: Span, isDragging: Boolean) -> Unit)? = null,
 ) {
     val rows = Span(0, rowCount(snapshot))
     val rowsAfterGaps = snapshot.grid.rowsAfterGaps(snapshot.status.schedule, rows.count)
@@ -180,6 +185,10 @@ fun BlockGrid(
                 }
             }
             CurrentRing(snapshot, theme, layoutOf)
+            val labeled = dragged ?: selection
+            if (label != null && labeled != null && !labeled.isEmpty) {
+                FloatingLabel(labeled, snapshot.cells.size, layoutOf) { label(labeled, dragged != null) }
+            }
         }
     }
 }
@@ -198,6 +207,22 @@ private fun DrawScope.drawCell(rect: Rect, radius: Float, paint: CellPaint) {
                 style = Stroke(
                     line,
                     pathEffect = if (paint.dashed) PathEffect.dashPathEffect(floatArrayOf(line * 1.6f, line * 1.2f)) else null))
+        }
+    }
+}
+
+/** [content] just above the first block of [range], over what's above the grid on the top row, and kept inside the
+ *  grid's width. */
+@Composable
+private fun FloatingLabel(range: Span, count: Int, layoutOf: (Size) -> GridLayout, content: @Composable () -> Unit) {
+    Layout(content, Modifier.fillMaxSize()) { measurables, constraints ->
+        val placeable = measurables.first().measure(Constraints())
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            val grid = layoutOf(Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat()))
+            val first = grid.frame(range.lowerBound.coerceIn(0, maxOf(0, count - 1)))
+            val x = (first.center.x - placeable.width / 2f)
+                .coerceIn(0f, maxOf(0f, constraints.maxWidth - placeable.width.toFloat()))
+            placeable.place(x.roundToInt(), (first.top - grid.gap - placeable.height).roundToInt())
         }
     }
 }
