@@ -99,8 +99,9 @@ class AppSettingsTest {
         assertEquals("Midday meal", edited.name)
         assertEquals("Company", edited.group?.name)
         assertEquals(CategoryGroup.people.color, edited.color)
-        assertTrue(decoded.isEdited("lunch") && decoded.isEdited("people") && !decoded.isEdited("dinner"))
-        settings = settings.reset("lunch").reset("people")
+        assertTrue(decoded.isEdited(edited) && decoded.isEdited(CategoryGroup.people))
+        assertFalse(decoded.isEdited(CategoryGroup.life))
+        settings = settings.reset(edited).reset(CategoryGroup.people)
         assertEquals(BlockCategories.defaults, settings.categories)
         // Saving one unchanged, as a text field does when it takes focus, isn't an edit.
         settings = settings.saving(settings.categories.first { it.id == "dinner" }).saving(CategoryGroup.life)
@@ -108,6 +109,19 @@ class AppSettingsTest {
         // Nor is one saved that way before.
         settings = settings.copy(editedCategories = listOf(settings.categories.first { it.id == "dinner" }))
         assertTrue(roundTrip(settings).editedCategories.isEmpty())
+    }
+
+    /** Work is an activity and a group. */
+    @Test fun anActivityIsResetApartFromTheGroupOfItsName() {
+        val group = CategoryGroup.work.copy(name = "Job")
+        var settings = AppSettings.standard.saving(group)
+        assertFalse(settings.isEdited(settings.categories.first { it.id == "work" }))
+        val work = settings.categories.first { it.id == "work" }.copy(name = "Deep work")
+        settings = settings.saving(work).reset(work)
+        assertTrue(!settings.isEdited(work) && settings.isEdited(group))
+        assertEquals("Job", settings.categories.first { it.id == "work" }.group?.name)
+        settings = settings.saving(work).reset(group)
+        assertTrue(settings.isEdited(work) && !settings.isEdited(group))
     }
 
     @Test fun removedActivitiesStayKnownAndCanBePutBack() {

@@ -343,8 +343,8 @@ public struct DayView: View {
                 selected: paletteChoice(editor), theme: theme, choose: editor.chose,
                 toggle: editor.toggle.map { _ in editor.toggled }, isAdding: editor.tool.wrappedValue == .add,
                 toggleFavorite: editor.toggleFavorite)
-            if let range = editor.selection.wrappedValue, editor.annotate != nil {
-                noteField(for: range, layer: editor.layer.wrappedValue, annotate: editor.annotated, theme: theme)
+            if let range = editor.selection.wrappedValue, let annotate = editor.annotate {
+                noteField(for: range, layer: editor.layer.wrappedValue, annotate: annotate, theme: theme)
             }
         }
     }
@@ -362,7 +362,8 @@ public struct DayView: View {
     /// Edits the note of the selected blocks that are logged, or of the activity picked out of them; there is none to
     /// edit while none are.
     @ViewBuilder private func noteField(
-        for range: Range<Int>, layer: String?, annotate: @escaping (Range<Int>, String?) -> Void, theme: MoodTheme
+        for range: Range<Int>, layer: String?, annotate: @escaping (Range<Int>, String?, String?) -> Void,
+        theme: MoodTheme
     ) -> some View {
         let logged = snapshot.cells[range.clamped(to: snapshot.cells.indices)].compactMap { cell in
             layer.map { cell.layer($0) } ?? cell.layers.last
@@ -371,9 +372,9 @@ public struct DayView: View {
             let notes = Set(logged.map(\.note))
             NoteField(
                 note: notes.count == 1 ? notes.first ?? nil : nil, isMixed: notes.count > 1, theme: theme
-            ) { annotate(range, $0) }
-                // A new selection starts a new edit.
-                .id("\(range)\(layer ?? "")")
+            ) { annotate(range, $0, layer) }
+                // A new selection starts a new edit, and so does another view of it.
+                .id("\(snapshot.track)\(range)\(layer ?? "")")
         }
     }
 

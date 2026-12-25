@@ -130,12 +130,15 @@ extension MainWindow {
     private func day(blockSize: CGFloat = DayView.blockSize) -> some View {
         // The day moves on a minute at a time; what animates in it has clocks of its own.
         TimelineView(.everyMinute) { context in
+            // A note is saved as its field goes away, when another day or view may show already.
+            let (day, track) = (model.shownDay, model.settings.track)
             DayView(
                 snapshot: model.shownSnapshot(at: context.date), animates: true,
                 editor: DayEditor(
                     tool: $model.tool, selection: $model.selection, layer: $model.selectedLayer,
                     paint: { model.set($0, to: $1.categoryID, layer: $2) }, toggle: { model.toggle($0, $1) },
-                    annotate: { model.setNote($1, for: $0, layer: $2) }, toggleFavorite: model.toggleFavorite,
+                    annotate: { model.setNote($1, for: $0, layer: $2, on: day, in: track) },
+                    toggleFavorite: model.toggleFavorite,
                     resize: { model.resize($0, to: $1, layer: $2) }, move: { model.move($0, by: $1, layer: $2) }),
                 timers: model.timerControls, isCompact: model.isPinned, blockSize: blockSize, controls: controls)
         }

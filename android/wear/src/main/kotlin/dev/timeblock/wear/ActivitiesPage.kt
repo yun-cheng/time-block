@@ -132,11 +132,11 @@ private fun ActivityEditor(model: DayModel, category: BlockCategory, theme: Mood
             item { ColorRow(category.color, theme) { save(category.copy(color = it)) } }
         }
         item { IconRow(category.symbol, theme.color(category), theme) { save(category.copy(symbol = it)) } }
-        if (model.settings.isEdited(category.id)) {
+        if (model.settings.isEdited(category)) {
             // Puts back the built-in name, group and icon.
             item {
                 RowButton("Reset", theme, Icons.Rounded.Restore) {
-                    model.settings = model.settings.reset(category.id)
+                    model.settings = model.settings.reset(category)
                 }
             }
         }
@@ -163,10 +163,10 @@ private fun GroupEditor(
         item { Heading(group.name, theme) }
         item { RowButton("Group name", theme, Icons.Rounded.Edit, caption = group.name, onClick = rename) }
         item { ColorRow(group.color, theme) { model.settings = model.settings.saving(group.copy(color = it)) } }
-        if (model.settings.isEdited(group.id)) {
+        if (model.settings.isEdited(group)) {
             // Puts back the built-in name and color.
             item {
-                RowButton("Reset", theme, Icons.Rounded.Restore) { model.settings = model.settings.reset(group.id) }
+                RowButton("Reset", theme, Icons.Rounded.Restore) { model.settings = model.settings.reset(group) }
             }
         }
         if (canRemove) {

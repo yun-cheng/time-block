@@ -105,9 +105,10 @@ struct AppSettingsTests {
         #expect(edited.name == "Midday meal")
         #expect(edited.group?.name == "Company")
         #expect(edited.color == CategoryGroup.people.color)
-        #expect(decoded.isEdited("lunch") && decoded.isEdited("people") && !decoded.isEdited("dinner"))
-        settings.reset("lunch")
-        settings.reset("people")
+        #expect(decoded.isEdited(edited) && decoded.isEdited(CategoryGroup.people))
+        #expect(!decoded.isEdited(CategoryGroup.life))
+        settings.reset(edited)
+        settings.reset(CategoryGroup.people)
         #expect(settings.categories == BlockCategory.defaults)
         // Saving one unchanged, as a text field does when it takes focus, isn't an edit.
         settings.save(try #require(settings.categories.first { $0.id == "dinner" }))
@@ -117,6 +118,24 @@ struct AppSettingsTests {
         settings.editedCategories = [try #require(settings.categories.first { $0.id == "dinner" })]
         let reloaded = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings))
         #expect(reloaded.editedCategories.isEmpty)
+    }
+
+    /// Work is an activity and a group.
+    @Test func anActivityIsResetApartFromTheGroupOfItsName() throws {
+        var settings = AppSettings.standard
+        var group = CategoryGroup.work
+        group.name = "Job"
+        settings.save(group)
+        var work = try #require(settings.categories.first { $0.id == "work" })
+        #expect(!settings.isEdited(work))
+        work.name = "Deep work"
+        settings.save(work)
+        settings.reset(work)
+        #expect(!settings.isEdited(work) && settings.isEdited(group))
+        #expect(settings.categories.first { $0.id == "work" }?.group?.name == "Job")
+        settings.save(work)
+        settings.reset(group)
+        #expect(settings.isEdited(work) && !settings.isEdited(group))
     }
 
     @Test func removedActivitiesStayKnownAndCanBePutBack() throws {

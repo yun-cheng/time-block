@@ -266,15 +266,23 @@ class DayModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Writes [note] on the logged blocks of [range], or on [layer] of them, or takes it off with null: those selected,
-     *  or those it was typed for, when the selection has moved on since. */
+     *  or those it was typed for, when the selection, the day or the view has moved on since. */
     fun annotate(
         note: String?, range: Span? = selection, layer: String? = selectedLayer, day: String = shownDay,
+        track: Track = settings.track,
     ) {
         if (range == null) return
-        edit(if (note == null) "Remove Note" else "Edit Note", day) { log, schedule ->
-            log.setNote(note, range, settings.track, schedule, settings.categories, layer)
+        edit(if (note == null) "Remove Note" else "Edit Note", day, track) { log, schedule ->
+            // The activity it was typed for has been replaced: it goes on the one picked out in its place.
+            val new = selectedLayer?.takeIf {
+                layer != null && selection == range && isShown(day, track) && !log.holds(layer, range, schedule)
+            }
+            log.setNote(note, range, track, schedule, settings.categories, new ?: layer)
         }
     }
+
+    /** Whether [day] shows, in the view [track], so the selection is of its blocks. */
+    private fun isShown(day: String, track: Track): Boolean = day == shownDay && track == settings.track
 
     /** Moves the ends of the selected run of one activity to [to], and the selection with them. */
     fun resize(to: Span) {
@@ -334,17 +342,21 @@ class DayModel(application: Application) : AndroidViewModel(application) {
         save(point.log)
     }
 
-    /** Makes a change to the logs of [day], given its schedule, which can be undone as [name]. */
-    private fun edit(name: String, day: String = shownDay, change: (DayLog, Schedule) -> DayLog) {
+    /** Makes a change to the logs of [day], given its schedule, in [track], which can be undone as [name]. */
+    private fun edit(
+        name: String, day: String = shownDay, track: Track = settings.track, change: (DayLog, Schedule) -> DayLog,
+    ) {
         loadDayIfNeeded()
-        val before = log(day) ?: return
+        val before = log(day) ?: load(day)
         val schedule = schedule(before)
         var log = change(before, schedule)
         // What starts after an activity follows it over the blocks still to come; a day that's over stays as it was.
         firstBlockToCome(log)?.let { log = log.follow(settings.templates, it, before, schedule, settings.categories) }
         if (log == before) return
         put(log)
-        undoStack += UndoPoint(name, before, settings.track, selection, selectedLayer)
+        val isShown = isShown(day, track)
+        undoStack += UndoPoint(
+            name, before, track, if (isShown) selection else null, if (isShown) selectedLayer else null)
         redoStack.clear()
         lastChange = BlockChange(BlockChange.Kind.MADE, name)
         save(log)
@@ -366,9 +378,9 @@ class DayModel(application: Application) : AndroidViewModel(application) {
     /** The logs of [day], when it's today or the other day shown. */
     private fun log(day: String): DayLog? = if (day == dayLog.day) dayLog else otherLog?.takeIf { it.day == day }
 
-    /** Takes [log] as its day's logs: today's, or the other day's shown. */
+    /** Takes [log] as its day's logs, when it's today or the other day shown. */
     private fun put(log: DayLog) {
-        if (log.day == dayLog.day) dayLog = log else otherLog = log
+        if (log.day == dayLog.day) dayLog = log else if (log.day == otherLog?.day) otherLog = log
         planReminders()
     }
 

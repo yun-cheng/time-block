@@ -45,6 +45,15 @@ class DayWidget : AppWidgetProvider() {
         preferences(context).edit { for (id in ids) remove(id.toString()) }
     }
 
+    /** Restored from a backup, as to a new phone, the widgets have new ids: each keeps the view picked for it. */
+    override fun onRestored(context: Context, oldIds: IntArray, newIds: IntArray) {
+        val picked = oldIds.map { preferences(context).getString(it.toString(), null) }
+        preferences(context).edit {
+            for (id in oldIds) remove(id.toString())
+            for ((id, name) in newIds.zip(picked)) if (name != null) putString(id.toString(), name)
+        }
+    }
+
     override fun onDisabled(context: Context) {
         context.getSystemService(AlarmManager::class.java).cancel(blockIntent(context))
     }

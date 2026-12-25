@@ -119,8 +119,8 @@ private struct GroupScreen: View {
                         group.color = color
                         model.settings.save(group)
                     }
-                    if model.settings.isEdited(id) {
-                        Button("Reset") { model.settings.reset(id) }
+                    if model.settings.isEdited(group) {
+                        Button("Reset") { model.settings.reset(group) }
                     }
                     if !group.isBuiltIn && members.isEmpty {
                         Button("Remove Group", role: .destructive) {
@@ -173,8 +173,8 @@ private struct ActivityEditor: View {
                         Image(systemName: category.symbol).foregroundStyle(Color(rgb: category.color))
                     }
                 }
-                if model.settings.isEdited(id) {
-                    Button("Reset") { model.settings.reset(id) }
+                if model.settings.isEdited(category) {
+                    Button("Reset") { model.settings.reset(category) }
                 }
                 Button("Remove", role: .destructive) {
                     dismiss()

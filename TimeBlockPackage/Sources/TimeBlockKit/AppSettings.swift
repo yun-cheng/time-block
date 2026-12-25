@@ -119,9 +119,15 @@ public struct AppSettings: Codable, Hashable, Sendable {
         return category
     }
 
-    /// Whether `id` is a built-in activity or group the user changed.
-    public func isEdited(_ id: String) -> Bool {
-        editedCategories.contains { $0.id == id } || editedGroups.contains { $0.id == id }
+    /// Whether `category` is a built-in activity the user changed. Work is a group's id too, so each is asked for
+    /// apart.
+    public func isEdited(_ category: BlockCategory) -> Bool {
+        editedCategories.contains { $0.id == category.id }
+    }
+
+    /// Whether `group` is a built-in one the user changed.
+    public func isEdited(_ group: CategoryGroup) -> Bool {
+        editedGroups.contains { $0.id == group.id }
     }
 
     /// Saves an edited activity: your own in place, a built-in one as an edit over the original (or none, when
@@ -131,7 +137,7 @@ public struct AppSettings: Codable, Hashable, Sendable {
             customCategories[index] = category
         } else if let original = BlockCategory.defaults.first(where: { $0.id == category.id }),
                   Self.resolved(original, in: groups) == category {
-            reset(category.id)
+            reset(category)
         } else if let index = editedCategories.firstIndex(where: { $0.id == category.id }) {
             editedCategories[index] = category
         } else {
@@ -145,7 +151,7 @@ public struct AppSettings: Codable, Hashable, Sendable {
         if let index = customGroups.firstIndex(where: { $0.id == group.id }) {
             customGroups[index] = group
         } else if CategoryGroup.builtIn.contains(group) {
-            reset(group.id)
+            reset(group)
         } else if let index = editedGroups.firstIndex(where: { $0.id == group.id }) {
             editedGroups[index] = group
         } else {
@@ -164,10 +170,14 @@ public struct AppSettings: Codable, Hashable, Sendable {
         removedCategories.removeAll { $0 == id }
     }
 
-    /// Puts a built-in activity or group back the way it came.
-    public mutating func reset(_ id: String) {
-        editedCategories.removeAll { $0.id == id }
-        editedGroups.removeAll { $0.id == id }
+    /// Puts a built-in activity back the way it came.
+    public mutating func reset(_ category: BlockCategory) {
+        editedCategories.removeAll { $0.id == category.id }
+    }
+
+    /// Puts a built-in group back the way it came.
+    public mutating func reset(_ group: CategoryGroup) {
+        editedGroups.removeAll { $0.id == group.id }
     }
 
     public static let standard = AppSettings(schedule: .standard)

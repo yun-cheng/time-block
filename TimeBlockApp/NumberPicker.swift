@@ -23,6 +23,9 @@ struct NumberPicker: View {
 
     @State private var text = ""
     @State private var isEditing = false
+    /// What the number typed last was taken as, to tell it from one picked elsewhere while the field is still being
+    /// edited, as a tap doesn't end that on iOS.
+    @State private var taken: Int?
 
     /// Large in a dialog drawn in the day's colors, or the size and colors of the settings around it.
     struct Style {
@@ -66,6 +69,7 @@ struct NumberPicker: View {
                         if isEditing, let number = Int(text), range.contains(number),
                            !snaps || values.contains(number) {
                             value = number
+                            taken = value
                         }
                     }
                 dropdown
@@ -85,7 +89,7 @@ struct NumberPicker: View {
         .fixedSize()
         .onAppear { text = format(value) }
         .onChange(of: value) {
-            if !isEditing { text = format(value) }
+            if !isEditing || value != taken { text = format(value) }
         }
     }
 
@@ -93,7 +97,11 @@ struct NumberPicker: View {
     private var dropdown: some View {
         Menu {
             ForEach(values, id: \.self) { option in
-                Button([format(option), unit].compactMap { $0 }.joined(separator: " ")) { value = option }
+                Button([format(option), unit].compactMap { $0 }.joined(separator: " ")) {
+                    value = option
+                    // Over a number still being typed.
+                    text = format(value)
+                }
             }
         } label: {
             // Drawn small, like the activity button's: a borderless menu's button is the size of a control.
@@ -295,7 +303,15 @@ private struct NumberField: View {
             }
             .onChange(of: isFocused) { _, focused in
                 isEditing = focused
-                if !focused { commit() }
+                if focused {
+                    // After the tap that went into it has put the caret in.
+                    Task {
+                        UIApplication.shared.sendAction(
+                            #selector(UIResponder.selectAll(_:)), to: nil, from: nil, for: nil)
+                    }
+                } else {
+                    commit()
+                }
             }
     }
 }

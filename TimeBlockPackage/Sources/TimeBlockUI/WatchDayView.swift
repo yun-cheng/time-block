@@ -651,7 +651,7 @@ public struct WatchNoteField: View {
             if !logged.isEmpty {
                 let notes = Set(logged.map(\.note))
                 Field(note: notes.count == 1 ? notes.first ?? nil : nil, isMixed: notes.count > 1) {
-                    editor.annotated(range, $0)
+                    editor.annotate?(range, $0, layer)
                 }
                 // A new selection starts a new edit.
                 .id("\(range)\(layer ?? "")")

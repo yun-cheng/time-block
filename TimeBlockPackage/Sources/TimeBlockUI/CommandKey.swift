@@ -35,10 +35,26 @@ struct HoverCursor: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onHover { isInside = $0 }
-            .onChange(of: isInside ? cursor : nil) { old, new in
-                if old != nil { NSCursor.pop() }
-                new?.push()
-            }
+            .modifier(PushedCursor(cursor: isInside ? cursor : nil))
+    }
+}
+
+/// Shows `cursor` in place of the usual one, or the usual one with nil, or once the view is gone from under the
+/// pointer.
+struct PushedCursor: ViewModifier {
+    let cursor: NSCursor?
+    @State private var isPushed = false
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: cursor) { push(cursor) }
+            .onDisappear { push(nil) }
+    }
+
+    private func push(_ cursor: NSCursor?) {
+        if isPushed { NSCursor.pop() }
+        cursor?.push()
+        isPushed = cursor != nil
     }
 }
 #endif

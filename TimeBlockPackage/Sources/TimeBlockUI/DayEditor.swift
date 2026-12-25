@@ -18,7 +18,8 @@ public struct DayEditor {
     public var layer: Binding<String?>
     /// Logs a range as an activity alone, or clears it.
     public var paint: (Range<Int>, Brush, String?) -> Void
-    /// Writes a note on the logged blocks of a range, or takes it off with nil.
+    /// Writes a note on the logged blocks of a range, or takes it off with nil. It can come once the selection has
+    /// moved on, or another day or view shows, and belongs to those it was typed in.
     public var annotate: ((Range<Int>, String?, String?) -> Void)?
     /// Stars or unstars a category.
     public var toggleFavorite: ((String) -> Void)?
@@ -107,11 +108,6 @@ public struct DayEditor {
     func moved(_ range: Range<Int>, by offset: Int) {
         move?(range, offset, layer(for: range))
         selection.wrappedValue = range.lowerBound + offset..<range.upperBound + offset
-    }
-
-    /// Writes a note on the logged blocks of `range`, on the activity picked out when it's the selection.
-    func annotated(_ range: Range<Int>, _ note: String?) {
-        annotate?(range, note, layer(for: range))
     }
 
     private func select(_ range: Range<Int>?, layer categoryID: String? = nil) {

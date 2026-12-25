@@ -77,6 +77,17 @@ class WidgetDrawingTest {
         assertNotNull(manager.getViewFor(id).findViewById<ImageView>(R.id.widget_light).drawable)
     }
 
+    /** The new ids can be some of the old ones. */
+    @Test
+    fun keepsItsViewWhenRestored() {
+        val context = RuntimeEnvironment.getApplication()
+        DayWidget.setTrack(context, 4, Track.BODY)
+        DayWidget.setTrack(context, 5, Track.ACTIVITY)
+        DayWidget().onRestored(context, intArrayOf(4, 5), intArrayOf(5, 6))
+        assertEquals(Track.BODY, DayWidget.track(context, 5))
+        assertEquals(Track.ACTIVITY, DayWidget.track(context, 6))
+    }
+
     private fun save(bitmap: Bitmap, name: String) {
         val folder = System.getenv("WIDGET_RENDERS")?.let(::File) ?: return
         folder.mkdirs()

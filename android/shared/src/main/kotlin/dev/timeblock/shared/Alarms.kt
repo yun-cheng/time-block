@@ -24,7 +24,8 @@ import java.time.Instant
 
 /**
  * Says when a countdown gets to zero, even while the app is in front; the timer keeps counting past it. Says when the
- * day's reminders come too. Alarms can't be listed, so the ids of the reminders set are kept, to call off later.
+ * day's reminders come too. Alarms can't be listed, so the reminders set are kept, to call off later, each as its time
+ * and its id: "1766650200000 reminder-…".
  */
 class Alarms(private val context: Context) {
     private val manager = context.getSystemService(AlarmManager::class.java)
@@ -47,20 +48,29 @@ class Alarms(private val context: Context) {
     /** Sets the reminders [today] and [tomorrow] have coming, in place of the ones set before. Tomorrow's are set
      *  ahead, for a day the app isn't opened. */
     fun plan(settings: AppSettings, today: DayLog, tomorrow: DayLog?, after: Instant = Instant.now()) {
-        val reminders = listOfNotNull(today, tomorrow).flatMap { settings.reminders(it, after) }
+        val all = listOfNotNull(today, tomorrow).flatMap { settings.reminders(it, Instant.EPOCH) }
+        val reminders = all.filter { it.date > after }
         val ids = reminders.map { it.id }.toMutableSet()
-        for (old in preferences.getStringSet(PLANNED, emptySet()).orEmpty() - ids) cancel(old)
+        val planned = reminders.map { entry(it.id, it.date) }.toMutableSet()
+        // Without leave to be exact, one whose time has come may not have been shown yet: it's still to be.
+        val due = all.filter { it.date <= after }.map { entry(it.id, it.date) }.toSet()
+        for (old in preferences.getStringSet(PLANNED, emptySet()).orEmpty()) {
+            val id = old.substringAfter(' ')
+            if (id !in ids) if (old in due) planned += old else cancel(id)
+        }
         for (reminder in reminders) schedule(reminder.id, reminder.date, reminder.title, reminder.body)
         // A day with nothing to say, as at the weekend, still sets the days after it, with an alarm that shows nothing.
         val isQuiet = tomorrow != null && reminders.none { it.id.startsWith("${Reminder.ID_PREFIX}${tomorrow.day}-") }
         if (isQuiet && settings.templates.any { it.notifies && it.isEnabled && it.weekdays.isNotEmpty() }) {
             DayID.instant(settings.schedule(tomorrow.day).wakeMinute, tomorrow.day)?.let {
-                ids += NEXT
+                planned += entry(NEXT, it)
                 schedule(NEXT, it)
             }
         }
-        preferences.edit().putStringSet(PLANNED, ids).apply()
+        preferences.edit().putStringSet(PLANNED, planned).apply()
     }
+
+    private fun entry(id: String, at: Instant) = "${at.toEpochMilli()} $id"
 
     /** Sets everything again from what's saved, as after a restart. */
     fun planFromStore(now: Instant = Instant.now()) {

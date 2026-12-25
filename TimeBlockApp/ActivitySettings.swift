@@ -32,9 +32,9 @@ struct ActivitySettings: View {
                     groupRow(group, count: members.count)
                     if editingGroup == group.id {
                         GroupEditor(
-                            group: groupBinding(for: group), isEdited: model.settings.isEdited(group.id),
+                            group: groupBinding(for: group), isEdited: model.settings.isEdited(group),
                             canRemove: !group.isBuiltIn && members.isEmpty,
-                            reset: { model.settings.reset(group.id) },
+                            reset: { model.settings.reset(group) },
                             remove: { model.removeGroup(group.id) },
                             done: { editingGroup = nil })
                     }
@@ -181,8 +181,8 @@ struct ActivitySettings: View {
             if editing == category.id {
                 ActivityEditor(
                     category: binding(for: category), groups: model.settings.groups,
-                    isEdited: model.settings.isEdited(category.id),
-                    reset: { model.settings.reset(category.id) },
+                    isEdited: model.settings.isEdited(category),
+                    reset: { model.settings.reset(category) },
                     remove: {
                         editing = nil
                         model.removeActivity(category.id)

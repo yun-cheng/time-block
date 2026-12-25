@@ -14,6 +14,7 @@ import dev.timeblock.core.SleepShift
 import dev.timeblock.core.Span
 import dev.timeblock.core.Template
 import dev.timeblock.core.Track
+import dev.timeblock.core.reminders
 import dev.timeblock.core.upTo
 import dev.timeblock.shared.Alarms
 import dev.timeblock.shared.BlockChange
@@ -21,6 +22,7 @@ import dev.timeblock.shared.ClockReceiver
 import dev.timeblock.shared.DayModel
 import dev.timeblock.shared.DayStore
 import dev.timeblock.shared.Tool
+import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -29,7 +31,9 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.time.Instant
 import java.time.LocalTime
+import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
+import java.util.TimeZone
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.assertEquals
@@ -39,11 +43,21 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
-/** The model behind the screen, on a day four hours in whatever the time the tests run: its first 48 blocks are over,
- *  and it has 120 more. */
+/** The model behind the screen, on a day four hours in: its first 48 blocks are over, and it has 120 more. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class DayModelTest {
+    private val zone = TimeZone.getDefault()
+
+    init {
+        // Where it's about noon, whatever the time the tests run, so a few hours either way are still the same date.
+        val hour = Instant.now().atOffset(ZoneOffset.UTC).hour
+        TimeZone.setDefault(TimeZone.getTimeZone(ZoneOffset.ofHours(12 - hour)))
+    }
+
+    @After
+    fun restoreZone() = TimeZone.setDefault(zone)
+
     private val app = RuntimeEnvironment.getApplication()
     private val store = DayStore(app)
 
@@ -133,6 +147,38 @@ class DayModelTest {
         assertEquals(null, model.snapshot.cells[20].note)
         model.showToday()
         assertEquals("Chapter 4", model.snapshot.cells[20].note)
+        // Even a day that no longer shows, which undo goes back to.
+        model.showDay(-1)
+        model.log(20 upTo 24, "reading")
+        val past = model.shownDay
+        model.showDay(-1)
+        model.annotate("Chapter 5", 20 upTo 24, null, past)
+        assertEquals(DayID.adding(-1, past), model.shownDay)
+        model.showDay(1)
+        assertEquals("Chapter 5", model.snapshot.cells[20].note)
+        model.showToday()
+        model.undo()
+        assertEquals(past, model.shownDay)
+        assertNull(model.snapshot.cells[20].note)
+        // And with its view.
+        model.showTrack(Track.BODY)
+        model.log(20 upTo 24, "sitting")
+        model.annotate("Chapter 6", 20 upTo 24, null, past, Track.ACTIVITY)
+        assertNull(model.snapshot.cells[20].note)
+        model.showTrack(Track.ACTIVITY)
+        assertEquals("Chapter 6", model.snapshot.cells[20].note)
+    }
+
+    @Test
+    fun aNoteGoesOnWhatReplacedItsActivity() {
+        val model = model()
+        model.log(10 upTo 14, "commute")
+        model.toggle("podcast")
+        model.select(10 upTo 14, "podcast")
+        model.choose("reading")
+        model.annotate("Chapter 3", 10 upTo 14, "podcast")
+        assertEquals("Chapter 3", model.snapshot.cells[10].layer("reading")?.note)
+        assertNull(model.snapshot.cells[10].layer("commute")?.note)
     }
 
     @Test
@@ -489,6 +535,26 @@ class DayModelTest {
         assertEquals(listOf<String?>("Reading: time's up"), alarmTitles())
         reopened.stopTimer(reopened.timers.single().id)
         eventually(emptyList()) { alarmTitles() }
+    }
+
+    /** Without leave to be exact, a reminder can come late. */
+    @Test
+    fun aReminderThatsLateStillComes() {
+        val settings = AppSettings(
+            schedule, templates = listOf(lunch.copy(notifies = true)), notifiesWindDown = false,
+            notifiesBedtime = false)
+        val today = DayLog(settings.dayID(Instant.now()), schedule.wakeMinute).plan(settings.templates, 0, schedule)
+        val alarms = Alarms(app)
+        alarms.plan(settings, today, null)
+        assertEquals(listOf<String?>("Lunch"), alarmTitles())
+        val late = settings.reminders(today, Instant.EPOCH).single().date.plusSeconds(60)
+        repeat(2) {
+            alarms.plan(settings, today, null, late)
+            assertEquals(listOf<String?>("Lunch"), alarmTitles())
+        }
+        // Turned off since, it has nothing to say.
+        alarms.plan(settings.copy(templates = emptyList()), today, null, late)
+        assertEquals(emptyList(), alarmTitles())
     }
 
     @Test

@@ -11,6 +11,8 @@ final class AppModel {
     var settings: AppSettings {
         didSet {
             guard settings != oldValue else { return }
+            // The other view's blocks don't hold it.
+            if settings.track != oldValue.track { selectedLayer = nil }
             let scheduleChanged = settings.schedule(on: dayLog.day) != oldValue.schedule(on: dayLog.day)
             // Block indexes count from wake time, so a selection would point at other times.
             if shownDay >= dayLog.day, settings.schedule(on: shownDay) != oldValue.schedule(on: shownDay) {
@@ -232,12 +234,26 @@ final class AppModel {
         }
     }
 
-    /// Writes a note on the logged blocks of `range` in the current view, or on `layer` of them, or takes it off with
-    /// nil.
-    func setNote(_ note: String?, for range: Range<Int>, layer: String? = nil) {
-        edit(note == nil ? "Remove Note" : "Edit Note", on: shownDay) {
-            $0.setNote(note, for: range, in: settings.track, schedule: $1, categories: settings.categories, layer: layer)
+    /// Writes a note on the logged blocks of `range`, or on `layer` of them, or takes it off with nil: in the day and
+    /// view shown, or those it was typed in, when others show by now.
+    func setNote(
+        _ note: String?, for range: Range<Int>, layer: String? = nil, on day: String? = nil, in track: Track? = nil
+    ) {
+        let (day, track) = (day ?? shownDay, track ?? settings.track)
+        edit(note == nil ? "Remove Note" : "Edit Note", on: day, in: track) { log, schedule in
+            var layer = layer
+            // The activity it was typed for has been replaced: it goes on the one picked out in its place.
+            if let old = layer, let new = selectedLayer, selection == range, isShown(day, track),
+               !log.holds(old, throughout: range, schedule: schedule) {
+                layer = new
+            }
+            log.setNote(note, for: range, in: track, schedule: schedule, categories: settings.categories, layer: layer)
         }
+    }
+
+    /// Whether `day` shows, in the view `track`, so the selection is of its blocks.
+    private func isShown(_ day: String, _ track: Track) -> Bool {
+        day == shownDay && track == settings.track
     }
 
     /// What an undo puts back: a day's logs, and the view and selection they were edited in.
@@ -248,11 +264,14 @@ final class AppModel {
         var layer: String?
     }
 
-    /// Makes a change to the logs of `day`, today or the past day shown, which can be undone as `name`. The change
+    /// Makes a change to the logs of `day`, in the current view or `track`, which can be undone as `name`. The change
     /// is given the day's schedule.
-    private func edit(_ name: String, on day: String, _ change: (inout DayLog, Schedule) -> Void) {
+    private func edit(
+        _ name: String, on day: String, in track: Track? = nil, _ change: (inout DayLog, Schedule) -> Void
+    ) {
         loadDayIfNeeded()
-        guard let before = log(of: day) else { return }
+        let track = track ?? settings.track
+        let before = log(of: day) ?? load(day)
         var log = before
         change(&log, schedule(of: log))
         // What starts after an activity follows it over the blocks still to come; a day that's over stays as it was.
@@ -262,7 +281,9 @@ final class AppModel {
         }
         guard log != before else { return }
         put(log)
-        registerUndo(name, restoring: UndoPoint(log: before, track: settings.track, selection: selection, layer: selectedLayer))
+        let isShown = isShown(day, track)
+        registerUndo(name, restoring: UndoPoint(
+            log: before, track: track, selection: isShown ? selection : nil, layer: isShown ? selectedLayer : nil))
         lastChange = BlockChange(.made)
         save(log)
     }
@@ -279,9 +300,9 @@ final class AppModel {
         day == dayLog.day ? dayLog : otherLog?.day == day ? otherLog : nil
     }
 
-    /// Takes `log` as its day's logs: today's, or the other day's shown.
+    /// Takes `log` as its day's logs, when it's today or the other day shown.
     private func put(_ log: DayLog) {
-        if log.day == dayLog.day { dayLog = log } else { otherLog = log }
+        if log.day == dayLog.day { dayLog = log } else if log.day == otherLog?.day { otherLog = log }
     }
 
     private func registerUndo(_ name: String, restoring point: UndoPoint) {

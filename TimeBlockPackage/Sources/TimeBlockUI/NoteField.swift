@@ -35,6 +35,10 @@ struct NoteField: View {
             if !focused { commit() }
         }
         .onDisappear(perform: commit)
+        // Undone, or written elsewhere: what's shown goes along, unless it's being changed, or it would be saved again.
+        .onChange(of: note) { old, new in
+            if text.trimmingCharacters(in: .whitespacesAndNewlines) == (old ?? "") { text = new ?? "" }
+        }
         // Clicks here shouldn't drop the selection.
         .contentShape(Rectangle())
         .onTapGesture {}

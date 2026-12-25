@@ -32,6 +32,7 @@ private struct ScrollBarProbe: NSViewRepresentable {
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             NotificationCenter.default.removeObserver(self)
+            observed = nil
             guard window != nil else { return }
             apply()
             // The scroll view goes back to the system's style when that setting changes; fit it again then.

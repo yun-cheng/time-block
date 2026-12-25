@@ -105,7 +105,8 @@ fun ActivitiesSheet(model: DayModel, snapshot: DaySnapshot, theme: MoodTheme, ra
             key(range, model.selectedLayer) {
                 val layer = remember { model.selectedLayer }
                 val day = remember { model.shownDay }
-                NoteField(snapshot, theme, range, layer) { model.annotate(it, range, layer, day) }
+                val track = remember { model.settings.track }
+                NoteField(snapshot, theme, range, layer) { model.annotate(it, range, layer, day, track) }
             }
         }
     }
@@ -176,6 +177,12 @@ private fun NoteField(
     val note = notes.singleOrNull()
     val isMixed = notes.size > 1
     var text by remember { mutableStateOf(note ?: "") }
+    var shown by remember { mutableStateOf(note) }
+    // Undone, or written elsewhere: what's shown goes along, unless it's being changed, or it would be saved again.
+    if (shown != note) {
+        if (text.trim() == (shown ?: "")) text = note ?: ""
+        shown = note
+    }
     val commit = rememberUpdatedState {
         val trimmed = text.trim()
         // Leaving a mixed field empty keeps the notes it had.

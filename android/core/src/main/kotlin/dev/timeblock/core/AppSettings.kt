@@ -87,8 +87,12 @@ data class AppSettings(
                 BlockCategories.retired.map(resolve)
         }
 
-    /** Whether [id] is a built-in activity or group the user changed. */
-    fun isEdited(id: String): Boolean = editedCategories.any { it.id == id } || editedGroups.any { it.id == id }
+    /** Whether [category] is a built-in activity the user changed. Work is a group's id too, so each is asked for
+     *  apart. */
+    fun isEdited(category: BlockCategory): Boolean = editedCategories.any { it.id == category.id }
+
+    /** Whether [group] is a built-in one the user changed. */
+    fun isEdited(group: CategoryGroup): Boolean = editedGroups.any { it.id == group.id }
 
     /** With an edited activity saved: your own in place, a built-in one as an edit over the original (or none, when
      *  it's the same as the original). */
@@ -98,7 +102,7 @@ data class AppSettings(
         val edited = editedCategories.indexOfFirst { it.id == category.id }
         return when {
             custom >= 0 -> copy(customCategories = customCategories.replacing(custom, category))
-            original != null && resolved(original, groups) == category -> reset(category.id)
+            original != null && resolved(original, groups) == category -> reset(category)
             edited >= 0 -> copy(editedCategories = editedCategories.replacing(edited, category))
             else -> copy(editedCategories = editedCategories + category)
         }
@@ -111,7 +115,7 @@ data class AppSettings(
         val edited = editedGroups.indexOfFirst { it.id == group.id }
         return when {
             custom >= 0 -> copy(customGroups = customGroups.replacing(custom, group))
-            group in CategoryGroup.builtIn -> reset(group.id)
+            group in CategoryGroup.builtIn -> reset(group)
             edited >= 0 -> copy(editedGroups = editedGroups.replacing(edited, group))
             else -> copy(editedGroups = editedGroups + group)
         }
@@ -125,9 +129,12 @@ data class AppSettings(
     /** With a removed activity back as it was. */
     fun restoring(id: String): AppSettings = copy(removedCategories = removedCategories.filter { it != id })
 
-    /** With a built-in activity or group back the way it came. */
-    fun reset(id: String): AppSettings = copy(
-        editedCategories = editedCategories.filter { it.id != id }, editedGroups = editedGroups.filter { it.id != id })
+    /** With a built-in activity back the way it came. */
+    fun reset(category: BlockCategory): AppSettings =
+        copy(editedCategories = editedCategories.filter { it.id != category.id })
+
+    /** With a built-in group back the way it came. */
+    fun reset(group: CategoryGroup): AppSettings = copy(editedGroups = editedGroups.filter { it.id != group.id })
 
     /** The day at [at], drawn from [log] (which should be that day's, see [Schedule.dayID]), with what [timers] have
      *  run so far logged on it. */

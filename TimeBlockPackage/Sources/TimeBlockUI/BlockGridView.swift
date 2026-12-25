@@ -231,10 +231,7 @@ public struct BlockGridView: View {
             }
             .onChange(of: selection) { selectionX = pointerX }
             #if canImport(AppKit)
-            .onChange(of: cursor) { old, new in
-                if old != nil { NSCursor.pop() }
-                new?.push()
-            }
+            .modifier(PushedCursor(cursor: cursor))
             #endif
     }
 

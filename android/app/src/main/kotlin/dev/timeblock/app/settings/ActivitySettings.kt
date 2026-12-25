@@ -299,9 +299,9 @@ private fun GroupEditor(model: DayModel, group: CategoryGroup, canRemove: Boolea
                     model.removeGroup(group.id)
                 }
             }
-            if (model.settings.isEdited(group.id)) {
+            if (model.settings.isEdited(group)) {
                 // Puts back the built-in name and color.
-                FormButton("Reset") { model.settings = model.settings.reset(group.id) }
+                FormButton("Reset") { model.settings = model.settings.reset(group) }
             }
             Spacer(Modifier.weight(1f))
             FormButton("Done", onClick = done)
@@ -359,9 +359,9 @@ private fun ActivityEditor(model: DayModel, category: BlockCategory, done: () ->
                 done()
                 model.settings = model.settings.removing(category.id)
             }
-            if (model.settings.isEdited(category.id)) {
+            if (model.settings.isEdited(category)) {
                 // Puts back the built-in name, group and icon.
-                FormButton("Reset") { model.settings = model.settings.reset(category.id) }
+                FormButton("Reset") { model.settings = model.settings.reset(category) }
             }
             Spacer(Modifier.weight(1f))
             FormButton("Done", onClick = done)
