@@ -48,7 +48,7 @@ public struct BlockGridView: View {
     var selectionAccessory: AnyView?
 
     /// First and last block of the drag in progress.
-    @State private var drag: (start: Int, end: Int)?
+    @State var drag: (start: Int, end: Int)?
     /// Where the drag in progress started, to tell a new one from one cut off without ending.
     @State private var dragOrigin: CGPoint?
     @State private var hovered: Int?
@@ -233,14 +233,14 @@ public struct BlockGridView: View {
     }
     #endif
 
-    private var dragged: Range<Int>? {
+    var dragged: Range<Int>? {
         drag.map { min($0.start, $0.end)..<(max($0.start, $0.end) + 1) }
     }
 
     /// What the pointer is over: with a brush, the one block it would paint; over a card of a stack, the run of its
     /// activity (the selection when that's what's selected); otherwise the whole selection when over it, or what a
     /// click would pick out (see `DaySnapshot.target`).
-    private var hoveredTarget: (range: Range<Int>, layer: String?)? {
+    var hoveredTarget: (range: Range<Int>, layer: String?)? {
         guard let hovered, !isOverHandle else { return nil }
         if brush != nil { return (hovered..<(hovered + 1), nil) }
         if let hoveredLayer {
@@ -305,14 +305,14 @@ public struct BlockGridView: View {
 
     /// The blocks an edit being dragged is put on: the brush's drag (or the block under it), or where a dragged end
     /// or a moved selection would put the selection.
-    private var edited: Range<Int>? {
+    var edited: Range<Int>? {
         if let range = resizing?.range ?? moved { return range }
         guard brush != nil else { return nil }
         return dragged ?? hovered.map { $0..<($0 + 1) }
     }
 
     /// What each block an edit being dragged would change ends up holding: its activities, or none once it's emptied.
-    private var preview: [Int: [BlockCell.Layer]] {
+    var preview: [Int: [BlockCell.Layer]] {
         var preview: [Int: [BlockCell.Layer]] = [:]
         if let moving, let moved, let selection, selectedLayer == nil {
             for index in selection { preview[index] = [] }
@@ -359,7 +359,7 @@ public struct BlockGridView: View {
     }
 
     /// The activity the selection holds throughout, when it's logged as that alone, so its ends can be dragged.
-    private var resizableCategory: String? {
+    var resizableCategory: String? {
         guard onResize != nil, brush == nil, let selection, snapshot.cells.indices.contains(selection.lowerBound),
               snapshot.cells.indices.contains(selection.upperBound - 1)
         else { return nil }
@@ -373,7 +373,7 @@ public struct BlockGridView: View {
     }
 
     /// The blocks with handles: the selection, or what it's being dragged to. None while it's being moved.
-    private var handled: Range<Int>? {
+    var handled: Range<Int>? {
         guard moving == nil else { return nil }
         return resizing?.range ?? (resizableCategory != nil ? selection : nil)
     }
@@ -381,7 +381,7 @@ public struct BlockGridView: View {
     /// The middle of the knob on each end of `range`: on the top-left corner of its first block and the bottom-right
     /// corner of its last, like the ends of selected text that runs over several lines. Where the activity is a card of
     /// a stack, on that card's corners.
-    private func handlePoints(of range: Range<Int>, layout: GridLayout) -> (start: CGPoint, end: CGPoint) {
+    func handlePoints(of range: Range<Int>, layout: GridLayout) -> (start: CGPoint, end: CGPoint) {
         let first = frame(of: resizableCategory, at: range.lowerBound, layout: layout)
         let last = frame(of: resizableCategory, at: range.upperBound - 1, layout: layout)
         let inset = layout.radius * 0.3
@@ -404,14 +404,14 @@ public struct BlockGridView: View {
 
     /// Whether block `index`'s stack of `depth` cards is spread apart: under the pointer, and while one of its cards is
     /// the selection, so each can be clicked, its ends dragged included. Not while painting or moving.
-    private func isSpread(_ index: Int, depth: Int) -> Bool {
+    func isSpread(_ index: Int, depth: Int) -> Bool {
         guard depth > 1, brush == nil, onDrag != nil, moving == nil else { return false }
         if let resizing { return selectedLayer != nil && resizing.range.contains(index) }
         return index == hovered || (selectedLayer != nil && selection?.contains(index) == true)
     }
 
     /// The knobs' size, and how far from one a press still grabs it.
-    private static func knobDiameter(side: CGFloat) -> CGFloat { max(9, side * 0.55) }
+    static func knobDiameter(side: CGFloat) -> CGFloat { max(9, side * 0.55) }
 
     /// The selection end whose handle is under `point`, given a little room around it to grab.
     private func handle(at point: CGPoint, layout: GridLayout) -> SelectionEnd? {
@@ -461,7 +461,7 @@ public struct BlockGridView: View {
     private var margin: CGFloat { blockSize.map { $0 * Self.marginRatio } ?? 0 }
     private static let marginRatio: CGFloat = 0.4
 
-    private func layout(size: CGSize) -> GridLayout {
+    func layout(size: CGSize) -> GridLayout {
         GridLayout(
             size: size, rows: resolvedRows, offset: snapshot.status.schedule.gridOffset, labelWidth: labelWidth,
             blocksPerGroup: snapshot.grid.blocksPerGroup, rowsAfterGaps: rowsAfterGaps, hasHeader: hasMinuteLabels,
@@ -579,451 +579,5 @@ public struct BlockGridView: View {
         #else
         0.4
         #endif
-    }
-
-    /// The grid at `time` on the animation clock, 0 for a still frame; without `drawsRing`, the current block's ring is
-    /// left for a `PulsingRing` over it.
-    private func draw(in context: inout GraphicsContext, size: CGSize, time: Double, drawsRing: Bool) {
-        let perRow = Schedule.blocksPerHour
-        let grid = layout(size: size)
-        let rows = grid.rows
-        guard !rows.isEmpty else { return }
-
-        let mood = snapshot.mood
-        let animated = time > 0
-        let tick = Int(time * 9)
-        let side = grid.side
-        let gap = grid.gap
-        let radius = grid.radius
-        let gridWidth = grid.gridWidth
-        let originX = grid.originX
-        let originY = grid.originY
-        let schedule = snapshot.status.schedule
-        let awake = schedule.awakeBlocks
-        let offset = schedule.gridOffset
-        let visible = snapshot.cells.filter { rows.contains(($0.index + offset) / perRow) }
-        let frame = grid.frame
-        let preview = preview
-        let edited = edited
-
-        if showsHourLabels {
-            let fontSize = min(11, max(7, side * 0.8))
-            for row in rows {
-                let first = row * perRow - offset
-                let text = Text(String(format: "%02d", schedule.hour(ofRow: row)))
-                    .font(.system(size: fontSize, weight: .medium, design: mood >= .uneasy ? .monospaced : .rounded))
-                    .foregroundColor(first >= awake ? theme.accent : theme.secondaryText)
-                let y = grid.y(ofRow: row) + side / 2
-                context.draw(text, at: CGPoint(x: originX - 6, y: y), anchor: .trailing)
-            }
-            // Over the column each starts.
-            for minute in snapshot.grid.labeledMinutes {
-                let column = minute / Schedule.blockMinutes
-                let text = Text(String(format: "%02d", minute))
-                    .font(.system(size: fontSize, weight: .medium, design: mood >= .uneasy ? .monospaced : .rounded))
-                    .foregroundColor(theme.secondaryText)
-                let x = grid.x(ofColumn: column) + side / 2
-                context.draw(text, at: CGPoint(x: x, y: originY - grid.headerHeight / 2))
-            }
-        }
-
-        for cell in visible {
-            var rect = frame(cell.index)
-            var angle = 0.0
-            if mood == .nightmare && cell.phase != .future {
-                // A few blocks twitch when animated; the rest just sit crooked.
-                let seed = animated && noise(cell.index, 99) < 0.15 ? tick : 0
-                rect = rect.offsetBy(
-                    dx: (noise(cell.index, 1 + seed) - 0.5) * side * 0.3,
-                    dy: (noise(cell.index, 2 + seed) - 0.5) * side * 0.3)
-                angle = (noise(cell.index, 3 + seed) - 0.5) * 0.5
-            }
-            let path = Path(roundedRect: rect, cornerRadius: radius)
-                .rotated(by: angle, around: CGPoint(x: rect.midX, y: rect.midY))
-
-            // A block an edit is being dragged over shows what it would end up as.
-            let shown = preview[cell.index].map(cell.holding) ?? cell
-            // Several activities at once are stacked as cards (see `cards`), three at most drawn.
-            // They spread apart under the pointer, and while one of them is the selection, so each can be clicked.
-            let depth = min(shown.layers.count, 3)
-            let isSpread = isSpread(cell.index, depth: depth)
-            let stack = shown.layers.isEmpty
-                ? [shown] : (shown.layers.count - depth + 1...shown.layers.count).map { shown.holding(Array(shown.layers.prefix($0))) }
-            let cards = Self.cards(in: rect, count: stack.count, spread: isSpread)
-            let center = CGPoint(x: rect.midX, y: rect.midY)
-            let cardRadius = min(radius, (cards.first?.width ?? side) * 0.3)
-            /// The outline of the card holding `layer`, or of the whole block.
-            let outline = { (layer: String?) -> Path in
-                guard let layer, depth > 1, let level = stack.firstIndex(where: { $0.categoryID == layer }) else { return path }
-                return Path(roundedRect: cards[level], cornerRadius: cardRadius).rotated(by: angle, around: center)
-            }
-            for (level, layer) in stack.enumerated() {
-                let card = cards[level]
-                let cardPath = Path(roundedRect: card, cornerRadius: depth > 1 ? cardRadius : radius).rotated(by: angle, around: center)
-                if level > 0 {
-                    // A sliver of the grid between a card and the ones under it, so two of one color still read as two.
-                    var knockout = context
-                    knockout.blendMode = .clear
-                    let edge = max(1, side * 0.07)
-                    knockout.fill(
-                        Path(roundedRect: CGRect(x: card.minX - edge, y: card.minY - edge, width: card.width + edge, height: card.height + edge),
-                             cornerRadius: cardRadius)
-                            .rotated(by: angle, around: center),
-                        with: .color(.black))
-                }
-                switch theme.paint(for: layer, categories: snapshot.categories) {
-                case .solid(let color):
-                    if mood == .nightmare && cell.phase == .past && noise(cell.index, 5) < 0.1 {
-                        // Dead block: only the outline is left.
-                        context.stroke(cardPath, with: .color(color.opacity(0.6)), lineWidth: max(1, side * 0.08))
-                    } else {
-                        context.fill(cardPath, with: .color(color))
-                    }
-                case .planned(let color, let dashed):
-                    let line = max(1, side * 0.1)
-                    context.fill(cardPath, with: .color(color.opacity(0.18)))
-                    context.stroke(
-                        Path(roundedRect: card.insetBy(dx: line / 2, dy: line / 2), cornerRadius: depth > 1 ? cardRadius : radius)
-                            .rotated(by: angle, around: center),
-                        with: .color(color.opacity(0.9)),
-                        style: StrokeStyle(lineWidth: line, dash: dashed ? [line * 1.6, line * 1.2] : []))
-                case .empty(let color):
-                    context.fill(cardPath, with: .color(color))
-                }
-            }
-
-            if onDrag != nil {
-                // While an edit is dragged, the blocks it's put on are outlined, showing what they'd end up as. A
-                // selection, or a drag making one, is washed over as well.
-                let line = max(1.5, side * 0.12)
-                // With one activity of a stack picked out, it's that card that's outlined.
-                if let edited {
-                    if edited.contains(cell.index) {
-                        context.stroke(outline(brush == nil ? selectedLayer : nil), with: .color(theme.text), lineWidth: line)
-                    }
-                } else if let dragged, dragged.contains(cell.index) {
-                    context.fill(path, with: .color(theme.text.opacity(0.2)))
-                    context.stroke(path, with: .color(theme.text), lineWidth: line)
-                } else if dragged == nil, selection?.contains(cell.index) == true {
-                    let target = outline(selectedLayer)
-                    context.fill(target, with: .color(theme.text.opacity(0.2)))
-                    context.stroke(target, with: .color(theme.text), lineWidth: line)
-                } else if brush == nil, drag == nil, let hoveredTarget, hoveredTarget.range.contains(cell.index) {
-                    // The stretch of one category (or one gap) under the pointer.
-                    context.stroke(outline(hoveredTarget.layer), with: .color(theme.text.opacity(0.75)), lineWidth: line)
-                }
-            }
-
-            if drawsRing, cell.phase == .current {
-                drawRing(around: cell.index, in: &context, layout: grid, time: time)
-            }
-        }
-
-        if onDrag != nil, let range = handled {
-            // A knob at each end of the selection, in the activity's color with a ring, to drag it longer or shorter.
-            let points = handlePoints(of: range, layout: grid)
-            let diameter = Self.knobDiameter(side: side)
-            let color = resizableCategory.flatMap { snapshot.categories[$0] }.map(theme.color(of:)) ?? theme.text
-            for point in [points.start, points.end] {
-                let rect = CGRect(x: point.x - diameter / 2, y: point.y - diameter / 2, width: diameter, height: diameter)
-                context.fill(Path(ellipseIn: rect.offsetBy(dx: 0, dy: 1)), with: .color(.black.opacity(0.35)))
-                context.fill(Path(ellipseIn: rect), with: .color(theme.text))
-                context.fill(Path(ellipseIn: rect.insetBy(dx: diameter * 0.2, dy: diameter * 0.2)), with: .color(color))
-            }
-        }
-
-        if mood >= .dread {
-            drawDrips(in: &context, cells: visible, side: side, radius: radius, time: time, frame: frame)
-        }
-
-        // Bedtime line, once the day has spilled past it. Steps around a bedtime that isn't on the hour.
-        let boundary = awake + offset
-        let boundaryRow = boundary / perRow
-        if snapshot.status.overtimeBlocks > 0, rows.contains(boundaryRow) {
-            let column = boundary % perRow
-            let top = grid.y(ofRow: boundaryRow) - grid.gap(beforeRow: boundaryRow) / 2
-            let bottom = grid.y(ofRow: boundaryRow) + side + grid.gap(beforeRow: boundaryRow + 1) / 2
-            let x = grid.x(ofColumn: column) - grid.gap(beforeColumn: column) / 2
-            let left = originX - 2
-            let right = originX + gridWidth + 2
-            let spillsToNextRow = boundary + snapshot.status.overtimeBlocks > (boundaryRow + 1) * perRow
-            var line = Path()
-            if column == 0 {
-                line.move(to: CGPoint(x: left, y: top))
-            } else {
-                if spillsToNextRow {
-                    line.move(to: CGPoint(x: left, y: bottom))
-                    line.addLine(to: CGPoint(x: x, y: bottom))
-                } else {
-                    line.move(to: CGPoint(x: x, y: bottom))
-                }
-                line.addLine(to: CGPoint(x: x, y: top))
-            }
-            line.addLine(to: CGPoint(x: right, y: top))
-            context.stroke(line, with: .color(theme.accent.opacity(0.8)), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
-        }
-    }
-
-    /// Where the current block's ring goes, around the block in the gaps beside it.
-    private static func ring(around index: Int, layout grid: GridLayout) -> (rect: CGRect, cornerRadius: CGFloat, lineWidth: CGFloat) {
-        (grid.frame(index).insetBy(dx: -grid.gap * 0.55, dy: -grid.gap * 0.55), grid.radius + grid.gap * 0.55,
-         max(1, grid.gap * 0.45))
-    }
-
-    /// The ring around the current block, brightening and dimming as `time` goes on.
-    private func drawRing(around index: Int, in context: inout GraphicsContext, layout grid: GridLayout, time: Double) {
-        let pulse = time > 0 ? 0.55 + 0.45 * sin(time * 4) : 1
-        let ring = Self.ring(around: index, layout: grid)
-        context.stroke(
-            Path(roundedRect: ring.rect, cornerRadius: ring.cornerRadius),
-            with: .color(theme.text.opacity(pulse)), lineWidth: ring.lineWidth)
-    }
-
-    private func drawDrips(
-        in context: inout GraphicsContext, cells: [BlockCell], side: CGFloat, radius: CGFloat,
-        time: Double, frame: (Int) -> CGRect
-    ) {
-        let animated = time > 0
-        let nightmare = snapshot.mood == .nightmare
-        for cell in cells where cell.phase != .future && noise(cell.index, 7) < (nightmare ? 0.3 : 0.16) {
-            guard case .solid(let color) = theme.paint(for: cell, categories: snapshot.categories) else { continue }
-            let rect = frame(cell.index)
-            let reach = side * (nightmare ? 2.4 : 1.3) * (0.35 + 0.65 * noise(cell.index, 8))
-            let growth = animated ? 0.85 + 0.15 * sin(time * 0.8 + noise(cell.index, 9) * 6) : 1
-            let width = side * (0.16 + 0.12 * noise(cell.index, 10))
-            let x = rect.minX + rect.width * (0.25 + 0.5 * noise(cell.index, 11)) - width / 2
-            let stem = CGRect(x: x, y: rect.maxY - radius, width: width, height: reach * growth + radius)
-            context.fill(Path(roundedRect: stem, cornerRadius: width / 2), with: .color(color))
-            let drop = width * 1.5
-            context.fill(
-                Path(ellipseIn: CGRect(x: x + width / 2 - drop / 2, y: stem.maxY - drop * 0.8, width: drop, height: drop * 1.15)),
-                with: .color(color))
-        }
-    }
-}
-
-/// "12:20 · Study → Exercise" or "18:20–19:25 · Social · 1h 5m · Dinner": when the blocks are, what they
-/// hold (when it is one thing), how long, their note, and what the brush would make them.
-private struct BlockInfo: View {
-    let snapshot: DaySnapshot
-    let theme: MoodTheme
-    let range: Range<Int>
-    /// The one activity of a stack it's about, if it's about one.
-    let layer: String?
-    let brush: Brush?
-
-    var body: some View {
-        let schedule = snapshot.status.schedule
-        let cells = snapshot.cells[range.clamped(to: snapshot.cells.indices)]
-        // Named when every block holds the same thing; about one activity, the blocks as they'd be holding just that.
-        let shared = layer.map { layer in
-            cells.first.map { $0.holding($0.layer(layer).map { [$0] } ?? [BlockCell.Layer(categoryID: layer)]) }
-        } ?? cells.first.flatMap { first in cells.allSatisfy { $0.categoryIDs == first.categoryIDs } ? first : nil }
-        let notes = Set(cells.map { cell in layer.map { cell.layer($0)?.note } ?? cell.note })
-        HStack(spacing: 5) {
-            let start = Schedule.clockText(schedule.clockMinute(ofBlock: range.lowerBound))
-            Text(range.count == 1 ? start : "\(start)–\(Schedule.clockText(schedule.clockMinute(ofBlock: range.upperBound)))")
-                .monospacedDigit()
-                .foregroundStyle(theme.text)
-                .fixedSize()
-            if let shared {
-                content(of: shared)
-            }
-            if range.count > 1 {
-                Text(durationText(blocks: range.count)).foregroundStyle(theme.secondaryText).fixedSize()
-            }
-            if shared != nil, notes.count == 1, let note = notes.first ?? nil {
-                // The label is as wide as what it says, up to the day's width, so a long note is shortened here.
-                Text(note.count > 40 ? note.prefix(39) + "…" : note)
-                    .italic()
-                    .foregroundStyle(theme.text)
-            }
-            let timed = snapshot.sessions(of: layer.map { [$0] } ?? shared?.categoryIDs ?? [], in: range)
-            if !timed.isEmpty {
-                Label(
-                    timed.prefix(2).map { "\(time($0.start))–\(time($0.end))" }.joined(separator: ", ")
-                        + (timed.count > 2 ? " +\(timed.count - 2)" : ""),
-                    systemImage: "stopwatch"
-                )
-                .monospacedDigit()
-                .foregroundStyle(theme.secondaryText)
-            }
-            if case .layer = brush {
-                Image(systemName: "plus").foregroundStyle(theme.secondaryText)
-                if let category = brush?.categoryID.flatMap({ snapshot.categories[$0] }) {
-                    Label(category.name, systemImage: category.symbol).foregroundStyle(theme.color(of: category))
-                }
-            } else if let brush, shared?.categoryIDs != (brush.categoryID.map { [$0] } ?? []) {
-                Image(systemName: "arrow.right").foregroundStyle(theme.secondaryText)
-                if let category = brush.categoryID.flatMap({ snapshot.categories[$0] }) {
-                    Label(category.name, systemImage: category.symbol).foregroundStyle(theme.color(of: category))
-                } else {
-                    Label("Clear", systemImage: "eraser").foregroundStyle(theme.text)
-                }
-            }
-        }
-        .font(.system(size: 11, weight: .semibold))
-        .lineLimit(1)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
-        .background(RoundedRectangle(cornerRadius: 6).fill(theme.backgroundTop).shadow(color: .black.opacity(0.3), radius: 4, y: 1))
-        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(theme.text.opacity(0.15)))
-    }
-
-    /// What a block holds: its activities, bottom first, or else what kind of empty it is.
-    @ViewBuilder private func content(of cell: BlockCell) -> some View {
-        if !cell.layers.isEmpty {
-            let categories = cell.categoryIDs.compactMap { snapshot.categories[$0] }
-            ForEach(Array(categories.enumerated()), id: \.offset) { position, category in
-                if position > 0 {
-                    Text("+").foregroundStyle(theme.secondaryText)
-                }
-                let isLast = position == categories.count - 1
-                Label(cell.phase == .future && isLast ? "\(category.name) (planned)" : category.name, systemImage: category.symbol)
-                    .foregroundStyle(theme.color(of: category))
-            }
-        } else if cell.isOvertime {
-            Text("Past bedtime").foregroundStyle(theme.accent)
-        } else {
-            Text(cell.phase == .future ? cell.isWindDown ? "Wind down" : "Nothing planned" : "Unlogged")
-                .foregroundStyle(theme.secondaryText)
-        }
-    }
-
-    /// A timer's exact time, "10:03".
-    private func time(_ date: Date) -> String {
-        date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
-    }
-}
-
-/// Where each block sits in a grid of `rows` hour rows fitted into `size`, `margin` in from its edges.
-struct GridLayout {
-    let rows: Range<Int>
-    let offset: Int
-    let side: CGFloat
-    /// Room above the blocks for the minute labels.
-    let headerHeight: CGFloat
-    let gap: CGFloat
-    let radius: CGFloat
-    let gridWidth: CGFloat
-    let originX: CGFloat
-    let originY: CGFloat
-
-    /// Blocks between the wider gaps, or nil for none.
-    let blocksPerGroup: Int?
-    /// Rows with a wider gap above them, counted from the first row of the day.
-    let rowsAfterGaps: Set<Int>
-
-    static let gapRatio: CGFloat = 0.24
-    /// How much wider the gaps between groups of blocks are.
-    static let groupGapRatio: CGFloat = 0.3
-    /// The minute labels' room is a block high, up to this, as their text stops growing.
-    static let maxHeaderHeight: CGFloat = 16
-
-    /// Grid width for blocks of `side` points.
-    static func width(side: CGFloat, labelWidth: CGFloat, blocksPerGroup: Int?) -> CGFloat {
-        labelWidth + side * blocksWide(blocksPerGroup)
-    }
-
-    /// How many blocks wide a row is, its gaps included.
-    private static func blocksWide(_ blocksPerGroup: Int?) -> CGFloat {
-        let columns = CGFloat(Schedule.blocksPerHour)
-        let groupGaps = blocksPerGroup.map { CGFloat((Schedule.blocksPerHour - 1) / $0) } ?? 0
-        return columns + (columns - 1) * gapRatio + groupGaps * groupGapRatio
-    }
-
-    static func height(side: CGFloat, rows: Range<Int>, rowsAfterGaps: Set<Int>, hasHeader: Bool) -> CGFloat {
-        (hasHeader ? min(side, maxHeaderHeight) : 0) + side * blocksHigh(rows: rows, rowsAfterGaps: rowsAfterGaps)
-    }
-
-    /// How many blocks high `rows` are, their gaps included.
-    private static func blocksHigh(rows: Range<Int>, rowsAfterGaps: Set<Int>) -> CGFloat {
-        let count = CGFloat(max(1, rows.count))
-        let groupGaps = CGFloat(rowsAfterGaps.filter { $0 > rows.lowerBound && rows.contains($0) }.count)
-        return count + (count - 1) * gapRatio + groupGaps * groupGapRatio
-    }
-
-    init(
-        size: CGSize, rows: Range<Int>, offset: Int, labelWidth: CGFloat, blocksPerGroup: Int?,
-        rowsAfterGaps: Set<Int>, hasHeader: Bool, margin: CGFloat = 0
-    ) {
-        let gapRatio = Self.gapRatio
-        let blocksWide = Self.blocksWide(blocksPerGroup)
-        self.rows = rows
-        self.offset = offset
-        self.blocksPerGroup = blocksPerGroup
-        self.rowsAfterGaps = rowsAfterGaps
-        let available = CGSize(width: size.width - 2 * margin, height: size.height - 2 * margin)
-        // A block high header counts as one more row, until it stops growing.
-        let rowsHigh = Self.blocksHigh(rows: rows, rowsAfterGaps: rowsAfterGaps)
-        var tallest = available.height / (rowsHigh + (hasHeader ? 1 : 0))
-        if hasHeader, tallest > Self.maxHeaderHeight {
-            tallest = (available.height - Self.maxHeaderHeight) / rowsHigh
-        }
-        side = min((available.width - labelWidth) / blocksWide, tallest)
-        headerHeight = hasHeader ? min(side, Self.maxHeaderHeight) : 0
-        gap = side * gapRatio
-        radius = side * 0.28
-        gridWidth = side * blocksWide
-        originX = margin + labelWidth + (available.width - labelWidth - gridWidth) / 2
-        originY = margin + headerHeight
-    }
-
-    func frame(_ index: Int) -> CGRect {
-        let slot = index + offset
-        return CGRect(
-            x: x(ofColumn: slot % Schedule.blocksPerHour), y: y(ofRow: slot / Schedule.blocksPerHour),
-            width: side, height: side)
-    }
-
-    /// The top edge of the blocks in `row`, counted from the first row of the day.
-    func y(ofRow row: Int) -> CGFloat {
-        let groupGaps = rowsAfterGaps.filter { $0 > rows.lowerBound && $0 <= row }.count
-        return originY + CGFloat(row - rows.lowerBound) * (side + gap) + CGFloat(groupGaps) * side * Self.groupGapRatio
-    }
-
-    /// The gap above `row`: wider when the settings put one there.
-    func gap(beforeRow row: Int) -> CGFloat {
-        row > rows.lowerBound && rowsAfterGaps.contains(row) ? gap + side * Self.groupGapRatio : gap
-    }
-
-    /// The left edge of the blocks in `column`.
-    func x(ofColumn column: Int) -> CGFloat {
-        let groupGaps = blocksPerGroup.map { column / $0 } ?? 0
-        return originX + CGFloat(column) * (side + gap) + CGFloat(groupGaps) * side * Self.groupGapRatio
-    }
-
-    /// The gap to the left of `column`: wider when it starts a group.
-    func gap(beforeColumn column: Int) -> CGFloat {
-        guard let blocksPerGroup, column > 0, column % blocksPerGroup == 0 else { return gap }
-        return gap + side * Self.groupGapRatio
-    }
-
-    /// The block under `point`, out of `count`. Unclamped, points off the blocks give nil;
-    /// clamped, they give the nearest block, so a drag can run past the grid's edge.
-    func index(at point: CGPoint, count: Int, clamped: Bool) -> Int? {
-        let columns = Schedule.blocksPerHour
-        // Each block reaches halfway across the gaps on either side of it.
-        let column = point.x < originX - gap / 2
-            ? -1 : (0..<columns).first { point.x < x(ofColumn: $0) + side + gap(beforeColumn: $0 + 1) / 2 } ?? columns
-        let row = point.y < originY - gap / 2
-            ? -1
-            : rows.first { point.y < y(ofRow: $0) + side + gap(beforeRow: $0 + 1) / 2 }.map { $0 - rows.lowerBound }
-                ?? rows.count
-        if !clamped, !(0..<columns).contains(column) || !(0..<rows.count).contains(row) { return nil }
-        let slot = (min(max(row, 0), rows.count - 1) + rows.lowerBound) * columns + min(max(column, 0), columns - 1)
-        let index = slot - offset
-        if clamped { return count > 0 ? min(max(index, 0), count - 1) : nil }
-        return (0..<count).contains(index) ? index : nil
-    }
-}
-
-extension Path {
-    fileprivate func rotated(by angle: Double, around center: CGPoint) -> Path {
-        guard angle != 0 else { return self }
-        return applying(
-            CGAffineTransform(translationX: center.x, y: center.y)
-                .rotated(by: angle)
-                .translatedBy(x: -center.x, y: -center.y))
     }
 }
