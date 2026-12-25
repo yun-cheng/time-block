@@ -1,6 +1,10 @@
 package dev.timeblock.app
 
 import android.app.AlarmManager
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.Looper
 import dev.timeblock.core.AppSettings
 import dev.timeblock.core.DayID
 import dev.timeblock.core.DayLog
@@ -13,6 +17,7 @@ import dev.timeblock.core.Track
 import dev.timeblock.core.upTo
 import dev.timeblock.shared.Alarms
 import dev.timeblock.shared.BlockChange
+import dev.timeblock.shared.ClockReceiver
 import dev.timeblock.shared.DayModel
 import dev.timeblock.shared.DayStore
 import dev.timeblock.shared.Tool
@@ -26,6 +31,7 @@ import java.time.Instant
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
@@ -315,6 +321,25 @@ class DayModelTest {
             assertEquals(Track.BODY, reopened.settings.track)
             assertEquals(listOf("reading"), reopened.timers.map { it.categoryID })
             assertEquals(model.todayLog, reopened.todayLog)
+        } finally {
+            DayModel.onChange = {}
+        }
+    }
+
+    @Test
+    fun aChangeOfClockIsDealtWithOffTheMainThread() {
+        val thread = AtomicReference<Thread>()
+        DayModel.onChange = { thread.set(Thread.currentThread()) }
+        try {
+            store.save(AppSettings(schedule))
+            ClockReceiver().let {
+                app.registerReceiver(it, IntentFilter("changed"), Context.RECEIVER_NOT_EXPORTED)
+                app.sendBroadcast(Intent("changed").setPackage(app.packageName))
+            }
+            shadowOf(Looper.getMainLooper()).idle()
+            eventually(true) { thread.get() != null }
+            assertNotEquals(Looper.getMainLooper().thread, thread.get())
+            eventually(true) { "It's bedtime" in alarmTitles() }
         } finally {
             DayModel.onChange = {}
         }
