@@ -48,10 +48,12 @@ public struct WidgetContent: View {
     }
 
     public var body: some View {
-        switch family {
-        case .small: small
-        case .medium: medium
-        case .large: large
+        Group {
+            switch family {
+            case .small: small
+            case .medium: medium
+            case .large: large
+            }
         }
     }
 
@@ -222,6 +224,7 @@ struct Legend: View {
                     .foregroundStyle(theme.secondaryText)
             }
             .lineLimit(1)
+            .accessibilityElement(children: .combine)
         }
     }
 }
@@ -258,6 +261,8 @@ struct StoryBar: View {
             }
         }
         .frame(height: 10)
+        // The legend says it.
+        .accessibilityHidden(true)
     }
 }
 

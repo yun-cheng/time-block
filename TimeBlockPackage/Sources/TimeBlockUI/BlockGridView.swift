@@ -44,6 +44,8 @@ public struct BlockGridView: View {
     /// Called with an activity's run and the activity when one card of a stack is clicked. Without it a click there
     /// selects the whole stack.
     var onSelectLayer: ((Range<Int>, String) -> Void)?
+    /// Opens what the selection can be logged as, for a screen reader's action to log a stretch in one go.
+    var onLog: (() -> Void)?
     /// Shown beside the selection's label while it isn't being dragged: a button for what to do with it.
     var selectionAccessory: AnyView?
     /// Whether a label floats over the blocks it's about; the watch says the same above the grid.
@@ -85,7 +87,8 @@ public struct BlockGridView: View {
         brush: Brush? = nil, isAdding: Bool = false, selection: Range<Int>? = nil, selectedLayer: String? = nil,
         onDrag: ((Range<Int>) -> Void)? = nil, onDeselect: (() -> Void)? = nil, onClear: ((Range<Int>, String?) -> Void)? = nil,
         onResize: ((Range<Int>, Range<Int>) -> Void)? = nil, onMove: ((Range<Int>, Int) -> Void)? = nil,
-        onSelectLayer: ((Range<Int>, String) -> Void)? = nil, selectionAccessory: AnyView? = nil
+        onSelectLayer: ((Range<Int>, String) -> Void)? = nil, onLog: (() -> Void)? = nil,
+        selectionAccessory: AnyView? = nil
     ) {
         self.snapshot = snapshot
         self.theme = theme
@@ -103,6 +106,7 @@ public struct BlockGridView: View {
         self.onResize = onResize
         self.onMove = onMove
         self.onSelectLayer = onSelectLayer
+        self.onLog = onLog
         self.selectionAccessory = selectionAccessory
     }
 
@@ -154,6 +158,8 @@ public struct BlockGridView: View {
                         side: $0, rows: resolvedRows, rowsAfterGaps: rowsAfterGaps, hasHeader: hasMinuteLabels)
                         + 2 * margin
                 })
+            .accessibilityLabel("The day's blocks")
+            .accessibilityChildren { stretchElements }
             .overlay {
                 if pulsesRingApart {
                     GeometryReader { proxy in
@@ -197,12 +203,14 @@ public struct BlockGridView: View {
                                 }
                             }
                             #endif
+                            // Its stretches are elements of their own.
+                            .accessibilityHidden(true)
                         if showsLabel, let range = labeled {
                             let bounds = proxy.bounds(of: Self.labelSpace) ?? CGRect(origin: .zero, size: proxy.size)
                             HStack(spacing: Self.accessorySpacing) {
-                                BlockInfo(
+                                selectionElement(BlockInfo(
                                     snapshot: snapshot, theme: theme, range: range, layer: labeledLayer,
-                                    brush: resizing != nil || moving != nil ? resizableCategory.map(Brush.category) : brush)
+                                    brush: resizing != nil || moving != nil ? resizableCategory.map(Brush.category) : brush))
                                     .allowsHitTesting(false)
                                 if let selectionAccessory, range == selection, drag == nil, resizing == nil, moving == nil {
                                     selectionAccessory
@@ -248,7 +256,7 @@ public struct BlockGridView: View {
         return CGPoint(x: min(max(x, bounds.minX + half), max(bounds.minX + half, bounds.maxX - half)), y: first.minY - 16)
     }
 
-    private var resolvedRows: Range<Int> { rows ?? 0..<Self.rowCount(for: snapshot) }
+    var resolvedRows: Range<Int> { rows ?? 0..<Self.rowCount(for: snapshot) }
     private var labelWidth: CGFloat { Self.labelWidth(showsHourLabels) }
     private static func labelWidth(_ showsHourLabels: Bool) -> CGFloat { showsHourLabels ? 24 : 0 }
 

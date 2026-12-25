@@ -88,6 +88,7 @@ public struct DayView: View {
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(theme.secondaryText)
         }
+        .accessibilityElement(children: .combine)
     }
 
     public var body: some View {
@@ -151,6 +152,7 @@ public struct DayView: View {
                                 .font(.system(size: 14, weight: .semibold))
                                 .foregroundStyle(theme.secondaryText)
                         }
+                        .accessibilityElement(children: .combine)
                     }
                     Spacer()
                     VStack(alignment: .trailing, spacing: 3) {
@@ -262,7 +264,7 @@ public struct DayView: View {
             onDeselect: editor?.deselect, onClear: editor.map { editor in { editor.clear($0, layer: $1) } },
             onResize: editor.flatMap { editor in editor.resize.map { _ in { editor.resized($0, to: $1) } } },
             onMove: editor.flatMap { editor in editor.move.map { _ in { editor.moved($0, by: $1) } } },
-            onSelectLayer: editor.map { editor in { editor.selectLayer($0, $1) } },
+            onSelectLayer: editor.map { editor in { editor.selectLayer($0, $1) } }, onLog: { showsActivities = true },
             selectionAccessory: editor.map { editor in AnyView(activitiesButton(editor, theme: theme)) })
             // Laid out as wide as its blocks and labels; what reaches past them, like the current block's ring, draws
             // into the space around.
@@ -388,6 +390,7 @@ public struct DayView: View {
             Text(value).font(.system(size: 13, weight: .bold).monospacedDigit()).foregroundStyle(color ?? theme.text)
             Text(label).font(.system(size: 12)).foregroundStyle(theme.secondaryText)
         }
+        .accessibilityElement(children: .combine)
     }
 }
 

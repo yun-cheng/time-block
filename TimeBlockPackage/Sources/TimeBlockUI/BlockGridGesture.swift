@@ -103,7 +103,7 @@ extension BlockGridView {
     }
 
     /// Selects what a click picked out: one activity of the blocks, or everything they hold.
-    private func select(_ target: (range: Range<Int>, layer: String?)) {
+    func select(_ target: (range: Range<Int>, layer: String?)) {
         if let layer = target.layer, let onSelectLayer {
             onSelectLayer(target.range, layer)
         } else {

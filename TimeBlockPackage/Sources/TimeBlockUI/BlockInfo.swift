@@ -81,11 +81,8 @@ struct BlockInfo: View {
                 Label(cell.phase == .future && isLast ? "\(category.name) (planned)" : category.name, systemImage: category.symbol)
                     .foregroundStyle(theme.color(of: category))
             }
-        } else if cell.isOvertime {
-            Text("Past bedtime").foregroundStyle(theme.accent)
         } else {
-            Text(cell.phase == .future ? cell.isWindDown ? "Wind down" : "Nothing planned" : "Unlogged")
-                .foregroundStyle(theme.secondaryText)
+            Text(cell.emptyText).foregroundStyle(cell.isOvertime ? theme.accent : theme.secondaryText)
         }
     }
 
