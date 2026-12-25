@@ -242,14 +242,19 @@ public struct AppSettings: Codable, Hashable, Sendable {
         let schedule = schedule(on: day, calendar: calendar)
         // By the date rather than the schedule's own rollover: on a sleep shift the next morning's can be later.
         let minute = Schedule.timelineMinute(for: date, on: day, calendar: calendar).map { Int($0.rounded(.down)) }
+        let status = DayStatus(
+            schedule: schedule, nowMinute: minute ?? schedule.timelineMinute(for: date, calendar: calendar),
+            windDownBlocks: windDownBlocks)
         var log = log
-        for session in timers.map({ $0.session(at: date) }) {
-            log.record(session, schedule: schedule, calendar: calendar)
+        for timer in timers {
+            log.record(timer.session(at: date), schedule: schedule, calendar: calendar)
+            // Right as a block starts, which is when a widget draws it, the timer has run none of it yet but is in it.
+            if let index = status.currentIndex, timer.startedAt <= date {
+                log.add(timer.categoryID, in: index..<index + 1, schedule: schedule)
+            }
         }
         return DaySnapshot(
-            status: DayStatus(
-                schedule: schedule, nowMinute: minute ?? schedule.timelineMinute(for: date, calendar: calendar),
-                windDownBlocks: windDownBlocks),
+            status: status,
             logs: log.logs(for: schedule), categories: categories, favorites: favorites,
             track: track ?? self.track, grid: grid, day: log.day, sessions: log.sessions)
     }

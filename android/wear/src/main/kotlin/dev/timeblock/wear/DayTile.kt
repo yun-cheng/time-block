@@ -34,9 +34,6 @@ import kotlin.math.abs
 /** How many blocks ahead the tile and the complication are worked out, so neither has to be asked for each one. */
 internal const val BLOCKS_AHEAD = 24
 
-/** The day in the block starting at [start], a moment into it: right as it starts, a timer going hasn't reached it. */
-internal fun DayStore.snapshotInBlock(start: Instant): DaySnapshot = snapshot(start.plusSeconds(1))
-
 /** "142", or "−15" past bedtime. */
 internal fun counterText(snapshot: DaySnapshot): String =
     snapshot.status.blocksLeft.let { if (it < 0) "−${-it}" else "$it" }
@@ -68,7 +65,7 @@ class DayTile : TileService() {
                             .setEndMillis(end.toEpochMilli())
                             .build())
                     .setLayout(
-                        LayoutElementBuilders.Layout.Builder().setRoot(layout(store.snapshotInBlock(start))).build())
+                        LayoutElementBuilders.Layout.Builder().setRoot(layout(store.snapshot(start))).build())
                     .build())
         }
         return Futures.immediateFuture(

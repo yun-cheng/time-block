@@ -139,9 +139,15 @@ data class AppSettings(
         val schedule = schedule(day)
         // By the date rather than the schedule's own rollover: on a sleep shift the next morning's can be later.
         val minute = Schedule.timelineMinute(at, day, zone)?.let { floor(it).toInt() } ?: schedule.timelineMinute(at, zone)
-        val live = timers.fold(log) { log, timer -> log.record(timer.session(at), schedule, zone) }
+        val status = DayStatus(schedule, minute, windDownBlocks)
+        val live = timers.fold(log) { log, timer ->
+            val run = log.record(timer.session(at), schedule, zone)
+            // Right as a block starts, which is when a widget draws it, the timer has run none of it yet but is in it.
+            val index = status.currentIndex?.takeIf { timer.startedAt <= at }
+            if (index == null) run else run.add(timer.categoryID, Span(index, index + 1), schedule)
+        }
         return DaySnapshot(
-            status = DayStatus(schedule, minute, windDownBlocks),
+            status = status,
             logs = live.logs(schedule), categories = categories, favorites = favorites, track = track ?: this.track,
             grid = grid, day = live.day, sessions = live.sessions)
     }

@@ -434,7 +434,7 @@ class DayScreenTest {
         val store = DayStore(application)
         val noon = LocalDate.now().atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant()
         store.save(listOf(LiveTimer(categoryID = "work", startedAt = noon.minusSeconds(120))))
-        for (start in BlockClock.boundaries(noon, 3)) assertEquals("Work", nowText(store.snapshotInBlock(start)))
+        for (start in BlockClock.boundaries(noon, 3)) assertEquals("Work", nowText(store.snapshot(start)))
     }
 
     private fun save(name: String) {

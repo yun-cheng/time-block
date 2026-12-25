@@ -135,4 +135,13 @@ struct TimerTests {
         let log = try JSONDecoder().decode(DayLog.self, from: Data(json.utf8))
         #expect(log.sessions.isEmpty)
     }
+
+    @Test func aTimerHoldsTheBlockThatsJustStarting() {
+        // As a widget is drawn, right as each block starts.
+        let timer = LiveTimer(categoryID: "coding", startedAt: at("10:03"))
+        let snapshot = AppSettings(schedule: schedule).snapshot(
+            at: at("10:15"), log: DayLog(day: day, wakeMinute: schedule.wakeMinute), timers: [timer], calendar: calendar)
+        #expect(snapshot.currentCell?.index == block("10:15"))
+        #expect(snapshot.currentCategory?.id == "coding")
+    }
 }

@@ -136,4 +136,13 @@ class TimerTest {
         assertEquals("""{"categoryID":"coding","start":60.0,"end":90.5}""", json)
         assertEquals(session, TimeBlockJson.decodeFromString(TimerSession.serializer(), json))
     }
+
+    @Test fun aTimerHoldsTheBlockThatsJustStarting() {
+        // As a widget is drawn, right as each block starts.
+        val timer = LiveTimer(categoryID = "coding", startedAt = at("10:03"))
+        val snapshot = AppSettings.standard.snapshot(
+            at("10:15"), DayLog(day, schedule.wakeMinute), timers = listOf(timer), zone = zone)
+        assertEquals(block("10:15"), snapshot.currentCell?.index)
+        assertEquals("coding", snapshot.currentCategory?.id)
+    }
 }
