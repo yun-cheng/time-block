@@ -70,9 +70,14 @@ fun AppSettings.reminders(log: DayLog, after: Instant, zone: ZoneId = ZoneId.sys
                 "At ${clock(bed)}. Time to finish up and get ready for sleep.")
         }
         for (minutes in Reminder.pastBedtimeMinutes) {
+            val block = bed + minutes / Schedule.BLOCK_MINUTES
+            // Not once the next day has come.
+            if (schedule.wakeMinute + block * Schedule.BLOCK_MINUTES >= Schedule.DAY_MINUTES + schedule.rolloverMinute) {
+                continue
+            }
             val past = if (minutes < 60) "$minutes minutes" else "${minutes / 60} hours"
             coming += Coming(
-                bed + minutes / Schedule.BLOCK_MINUTES, "past-bedtime-$minutes", "$past past bedtime",
+                block, "past-bedtime-$minutes", "$past past bedtime",
                 if (minutes < 60) "$past taken from sleep so far. Stop now." else "You are borrowing from tomorrow.")
         }
     }
