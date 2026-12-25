@@ -1,6 +1,6 @@
 import SwiftUI
 
-// The watch has no notes to type.
+// The watch has a field of its own (see `WatchNoteField`).
 #if !os(watchOS)
 /// A one-line note for the selected blocks. It is saved on Return, when the field loses focus, and when the
 /// selection changes or goes away.

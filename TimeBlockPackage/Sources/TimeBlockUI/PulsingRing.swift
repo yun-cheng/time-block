@@ -1,8 +1,9 @@
 import QuartzCore
 import SwiftUI
 
-/// The current block's ring, brightening and dimming as long as it shows, unless Reduce Motion is on. Core Animation runs it, outside the app, so
-/// it costs nothing between frames; a SwiftUI clock would lay out and render the whole window again for each one.
+/// The current block's ring, brightening and dimming as long as it shows, unless Reduce Motion is on. Core Animation
+/// runs it, outside the app, so it costs nothing between frames; a SwiftUI clock would lay out and render the whole
+/// window again for each one.
 struct PulsingRing: View {
     let cornerRadius: CGFloat
     let lineWidth: CGFloat
