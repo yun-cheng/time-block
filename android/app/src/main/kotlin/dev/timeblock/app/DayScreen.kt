@@ -104,7 +104,7 @@ fun DayScreen(model: DayModel, isDark: Boolean) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val hasRoom = maxWidth >= roomForSettings
             val isBeside = hasRoom && showsSettings
-            val panelWidth = (maxWidth * 0.3f).coerceIn(320.dp, 360.dp)
+            val panelWidth = (maxWidth * 0.35f).coerceIn(344.dp, 400.dp)
             Box(
                 Modifier
                     .fillMaxSize()
