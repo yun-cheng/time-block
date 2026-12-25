@@ -75,7 +75,7 @@ class DayTile : TileService() {
     ): ListenableFuture<ResourceBuilders.Resources> =
         Futures.immediateFuture(ResourceBuilders.Resources.Builder().setVersion("1").build())
 
-    private fun layout(snapshot: DaySnapshot): LayoutElementBuilders.LayoutElement {
+    internal fun layout(snapshot: DaySnapshot): LayoutElementBuilders.LayoutElement {
         val theme = MoodTheme(snapshot.mood, isDark = true)
         val status = snapshot.status
         val awake = maxOf(1, status.schedule.awakeBlocks)

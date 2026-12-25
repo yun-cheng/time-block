@@ -112,7 +112,11 @@ fun DayScreen(model: DayModel) {
                     ) { model.showTrack(track) }
                 }
                 if (!model.isShowingToday) RowButton("Today", theme, Icons.Rounded.Today) { model.showToday() }
-                RowButton("Undo", theme, Icons.AutoMirrored.Rounded.Undo, isEnabled = model.canUndo) { model.undo() }
+                RowButton("Undo", theme, Icons.AutoMirrored.Rounded.Undo, isEnabled = model.canUndo) {
+                    model.undo()
+                    // It brings back what was selected too, which here would open over the day.
+                    model.select(null)
+                }
                 RowButton(
                     "Timers", theme, Icons.Rounded.Timer,
                     value = model.timers.size.takeIf { it > 0 }?.toString(),
@@ -221,10 +225,14 @@ private fun Totals(snapshot: DaySnapshot, theme: MoodTheme) {
         if (status.isOver || status.isAhead) null else "${status.blocksUsed} used",
         if (status.isAhead) null else "${snapshot.loggedCount} logged",
         snapshot.longestSit?.let { "${blocksDurationText(it)} longest sit" })
-    Text(MoodCopy.caption(snapshot.mood).takeIf { !status.isOver && !status.isAhead } ?: "", color = theme.secondaryText,
-        fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-    Text(
-        stats.joinToString(" · "), color = theme.secondaryText, fontSize = 12.sp, textAlign = TextAlign.Center)
+    if (!status.isOver && !status.isAhead) {
+        Text(
+            MoodCopy.caption(snapshot.mood), color = theme.secondaryText, fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold)
+    }
+    if (stats.isNotEmpty()) {
+        Text(stats.joinToString(" · "), color = theme.secondaryText, fontSize = 12.sp, textAlign = TextAlign.Center)
+    }
     val segments = snapshot.legendTotals.map { it.blocks to theme.grade(it.color).toColor() } +
         listOf(snapshot.unloggedCount to theme.unloggedBlock, snapshot.pastOvertimeCount to theme.overtimeBlock)
     Row(horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.fillMaxWidth()) {

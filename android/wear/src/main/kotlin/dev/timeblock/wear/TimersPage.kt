@@ -117,6 +117,7 @@ private fun TimerRow(model: DayModel, timer: LiveTimer, now: Instant, theme: Moo
 internal fun clock(seconds: Double): String {
     val whole = abs(floor(seconds).toInt())
     val (hours, minutes) = whole / 3600 to whole / 60 % 60
-    val text = if (hours > 0) "%d:%02d:%02d".format(hours, minutes, whole % 60) else "%d:%02d".format(minutes, whole % 60)
+    val rest = whole % 60
+    val text = if (hours > 0) "%d:%02d:%02d".format(hours, minutes, rest) else "%d:%02d".format(minutes, rest)
     return if (seconds < 0 && whole > 0) "−$text" else text
 }

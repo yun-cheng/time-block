@@ -74,7 +74,8 @@ fun SelectionPage(model: DayModel, snapshot: DaySnapshot, theme: MoodTheme) {
         draft = if (movesStart) {
             Span((now.lowerBound + by).coerceIn(0, now.upperBound - 1), now.upperBound)
         } else {
-            Span(now.lowerBound, (now.upperBound + by).coerceIn(now.lowerBound + 1, maxOf(now.upperBound, snapshot.cells.size)))
+            val last = maxOf(now.upperBound, snapshot.cells.size)
+            Span(now.lowerBound, (now.upperBound + by).coerceIn(now.lowerBound + 1, last))
         }
     }
 
@@ -134,7 +135,12 @@ fun SelectionPage(model: DayModel, snapshot: DaySnapshot, theme: MoodTheme) {
                     settle()
                     isPicking = true
                 }
-                RoundButton(Icons.AutoMirrored.Rounded.Undo, "Undo", theme, isEnabled = model.canUndo) { model.undo() }
+                val isMoved = shown != range
+                RoundButton(
+                    Icons.AutoMirrored.Rounded.Undo, "Undo", theme, isEnabled = isMoved || model.canUndo) {
+                    // Ends moved but not taken yet just go back.
+                    if (isMoved) draft = range else model.undo()
+                }
             }
         }
         Page(isPicking, theme, { isPicking = false }) {
