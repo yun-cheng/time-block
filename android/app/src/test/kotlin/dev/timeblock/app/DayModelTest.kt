@@ -11,6 +11,7 @@ import dev.timeblock.core.Span
 import dev.timeblock.core.Template
 import dev.timeblock.core.Track
 import dev.timeblock.core.upTo
+import dev.timeblock.shared.Alarms
 import dev.timeblock.shared.BlockChange
 import dev.timeblock.shared.DayModel
 import dev.timeblock.shared.DayStore
@@ -30,6 +31,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.test.fail
 
 /** The model behind the screen, on a day four hours in whatever the time the tests run: its first 48 blocks are over,
  *  and it has 120 more. */
@@ -406,5 +408,27 @@ class DayModelTest {
         assertEquals(listOf<String?>("Reading: time's up"), alarmTitles())
         reopened.stopTimer(reopened.timers.single().id)
         eventually(emptyList()) { alarmTitles() }
+    }
+
+    @Test
+    fun remindersKeepComingAfterDaysWithNone() {
+        // On one day of the week alone, three days from now.
+        val today = AppSettings(schedule).dayID(Instant.now())
+        val weekday = DayID.weekday(DayID.adding(3, today)!!)!!
+        store.save(
+            AppSettings(
+                schedule, templates = listOf(lunch.copy(notifies = true, weekdays = setOf(weekday))),
+                notifiesWindDown = false, notifiesBedtime = false))
+        // The app isn't opened again: only the alarms themselves set those after them.
+        var now = Instant.now()
+        repeat(3) {
+            Alarms(app).planFromStore(now)
+            if ("Lunch" in alarmTitles()) return
+            val next = alarms.toList().singleOrNull() ?: fail("Nothing is set to look at the days after")
+            assertNull(alarmTitles().single())
+            @Suppress("DEPRECATION")
+            now = Instant.ofEpochMilli(next.triggerAtMs)
+        }
+        fail("Lunch never came")
     }
 }
