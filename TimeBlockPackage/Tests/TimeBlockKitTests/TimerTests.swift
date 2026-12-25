@@ -45,6 +45,19 @@ struct TimerTests {
             == block("10:00")..<block("10:30"))
     }
 
+    @Test func aStretchKeepsItsClockTimesTheNightTheClocksChange() {
+        // Late on 2026-03-28, after the clocks went forward from 01:00 to 02:00, and on 2026-10-24, after they went
+        // back from 02:00 to 01:00: the blocks are where the grid has now.
+        for (night, month, dayAfter) in [("2026-03-28", 3, 29), ("2026-10-24", 10, 25)] {
+            let clock = { (hour: Int, minute: Int) in
+                calendar.date(from: DateComponents(year: 2026, month: month, day: dayAfter, hour: hour, minute: minute))!
+            }
+            let session = TimerSession(categoryID: "coding", start: clock(3, 0), end: clock(3, 30))
+            #expect(session.blocks(on: night, schedule: schedule, calendar: calendar)
+                == block("03:00")..<block("03:30"))
+        }
+    }
+
     @Test func aStretchEndingOnABoundaryStopsThere() {
         #expect(session("10:00", "10:30").blocks(on: day, schedule: schedule, calendar: calendar)
             == block("10:00")..<block("10:30"))

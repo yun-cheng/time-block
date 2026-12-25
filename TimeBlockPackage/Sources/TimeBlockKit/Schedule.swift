@@ -60,6 +60,16 @@ public struct Schedule: Hashable, Codable, Sendable {
         return timelineMinute(clockMinute: (parts.hour ?? 0) * 60 + (parts.minute ?? 0))
     }
 
+    /// A moment on the timeline of `day`, in minutes, seconds as a fraction. It's read off the clock, as blocks are, so
+    /// it's right on days the clocks change, and by the date, whatever time the day rolls over.
+    public static func timelineMinute(for date: Date, on day: String, calendar: Calendar = .current) -> Double? {
+        DayID.days(from: day, to: DayID.string(from: date, calendar: calendar), calendar: calendar).map { days in
+            let parts = calendar.dateComponents([.hour, .minute, .second, .nanosecond], from: date)
+            let minutes = (days * 24 + (parts.hour ?? 0)) * 60 + (parts.minute ?? 0)
+            return Double(minutes) + (Double(parts.second ?? 0) + Double(parts.nanosecond ?? 0) / 1e9) / 60
+        }
+    }
+
     /// The day a moment belongs to, as "2026-10-24". Before the rollover it is still the previous day.
     public func dayID(for date: Date, calendar: Calendar = .current) -> String {
         let parts = calendar.dateComponents([.hour, .minute], from: date)

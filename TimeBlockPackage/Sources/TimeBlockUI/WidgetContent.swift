@@ -115,7 +115,6 @@ public struct WidgetContent: View {
                     .minimumScaleFactor(0.7)
             } else {
                 Legend(snapshot: snapshot, theme: theme, limit: 4)
-                    .minimumScaleFactor(0.8)
             }
         }
         .padding(16)
@@ -185,31 +184,45 @@ struct StatsLine: View {
     }
 }
 
-/// Where the day went: "Focus 5h 10m" in Activity, "Sitting 6h" in Body.
+/// Where the day went: "Focus 5h 10m" in Activity, "Sitting 6h" in Body. Names and times are never cut: what doesn't
+/// fit across goes on a second line when it `wraps`, or else is left out, the shortest first.
 struct Legend: View {
     let snapshot: DaySnapshot
     let theme: MoodTheme
     var limit: Int
     var fontSize: CGFloat = 10
+    var wraps = false
 
     var body: some View {
-        HStack(spacing: fontSize * 0.9) {
-            ForEach(snapshot.legendTotals.prefix(limit)) { total in
-                HStack(spacing: 3) {
-                    RoundedRectangle(cornerRadius: 2)
-                        .fill(Color(rgb: theme.grade(total.color)))
-                        .frame(width: fontSize * 0.7, height: fontSize * 0.7)
-                    Text(total.name)
-                        .font(.system(size: fontSize, weight: .semibold))
-                        .foregroundStyle(theme.text)
-                    Text(durationText(blocks: total.blocks))
-                        .font(.system(size: fontSize, weight: .medium).monospacedDigit())
-                        .foregroundStyle(theme.secondaryText)
+        let totals = Array(snapshot.legendTotals.prefix(limit))
+        if wraps {
+            FlowLayout(spacing: spacing) { items(totals) }
+        } else {
+            ViewThatFits(in: .horizontal) {
+                ForEach((0..<totals.count).reversed(), id: \.self) { last in
+                    HStack(spacing: spacing) { items(Array(totals[...last])) }
                 }
-                .lineLimit(1)
             }
         }
-        .minimumScaleFactor(0.75)
+    }
+
+    private var spacing: CGFloat { fontSize * 0.9 }
+
+    private func items(_ totals: [LegendItem]) -> some View {
+        ForEach(totals) { total in
+            HStack(spacing: 3) {
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(Color(rgb: theme.grade(total.color)))
+                    .frame(width: fontSize * 0.7, height: fontSize * 0.7)
+                Text(total.name)
+                    .font(.system(size: fontSize, weight: .semibold))
+                    .foregroundStyle(theme.text)
+                Text(durationText(blocks: total.blocks))
+                    .font(.system(size: fontSize, weight: .medium).monospacedDigit())
+                    .foregroundStyle(theme.secondaryText)
+            }
+            .lineLimit(1)
+        }
     }
 }
 

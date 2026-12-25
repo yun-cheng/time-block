@@ -20,6 +20,10 @@ struct Dialog<Content: View>: View {
         ZStack {
             // Dark enough to set the dialog off a dark day as well as a light one.
             Color.black.opacity(0.5)
+                #if os(iOS)
+                // Under the status bar and the home indicator too.
+                .ignoresSafeArea()
+                #endif
                 .contentShape(Rectangle())
                 .onTapGesture { isOpen = false }
             // What scrolls fills the room it has; the rest keeps its own height.

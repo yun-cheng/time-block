@@ -20,14 +20,15 @@ public struct TimerSession: Codable, Hashable, Sendable {
     /// The blocks of `day` it ran during, any part of each, counted from `schedule`'s wake time; at least the block it
     /// started in. Empty when it ran on other days, or only before wake time.
     public func blocks(on day: String, schedule: Schedule, calendar: Calendar = .current) -> Range<Int> {
-        guard let wake = DayID.date(of: schedule.wakeMinute, on: day, calendar: calendar),
-              let dayEnd = DayID.date(of: 24 * 60 + schedule.rolloverMinute, on: day, calendar: calendar)
+        guard let from = Schedule.timelineMinute(for: start, on: day, calendar: calendar),
+              let to = Schedule.timelineMinute(for: end, on: day, calendar: calendar)
         else { return 0..<0 }
-        let seconds = Double(Schedule.blockMinutes * 60)
-        let first = Int((start.timeIntervalSince(wake) / seconds).rounded(.down))
-        let last = Int((min(end, dayEnd).timeIntervalSince(wake) / seconds).rounded(.up))
+        let block = { (minute: Double) in (minute - Double(schedule.wakeMinute)) / Double(Schedule.blockMinutes) }
+        let dayEnd = Double(24 * 60 + schedule.rolloverMinute)
+        let first = Int(block(from).rounded(.down))
+        let last = Int(block(min(to, dayEnd)).rounded(.up))
         let lower = max(0, first)
-        let upper = min(max(last, first + 1), Int((dayEnd.timeIntervalSince(wake) / seconds).rounded(.down)))
+        let upper = min(max(last, first + 1), Int(block(dayEnd).rounded(.down)))
         return lower < upper ? lower..<upper : lower..<lower
     }
 }

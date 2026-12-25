@@ -238,14 +238,17 @@ public struct AppSettings: Codable, Hashable, Sendable {
     public func snapshot(
         at date: Date, log: DayLog, track: Track? = nil, timers: [LiveTimer] = [], calendar: Calendar = .current
     ) -> DaySnapshot {
-        let schedule = schedule(for: date, calendar: calendar)
+        let day = dayID(for: date, calendar: calendar)
+        let schedule = schedule(on: day, calendar: calendar)
+        // By the date rather than the schedule's own rollover: on a sleep shift the next morning's can be later.
+        let minute = Schedule.timelineMinute(for: date, on: day, calendar: calendar).map { Int($0.rounded(.down)) }
         var log = log
         for session in timers.map({ $0.session(at: date) }) {
             log.record(session, schedule: schedule, calendar: calendar)
         }
         return DaySnapshot(
             status: DayStatus(
-                schedule: schedule, nowMinute: schedule.timelineMinute(for: date, calendar: calendar),
+                schedule: schedule, nowMinute: minute ?? schedule.timelineMinute(for: date, calendar: calendar),
                 windDownBlocks: windDownBlocks),
             logs: log.logs(for: schedule), categories: categories, favorites: favorites,
             track: track ?? self.track, grid: grid, day: log.day, sessions: log.sessions)

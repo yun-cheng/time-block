@@ -67,12 +67,18 @@ struct TimerDialog: View {
             activityRow(snapshot, isGoing: isGoing)
             HStack {
                 Spacer()
-                Button("Cancel") { isOpen = false }
-                    .keyboardShortcut(.cancelAction)
-                Button("Start") {
+                Button {
+                    isOpen = false
+                } label: {
+                    Text("Cancel").touchTarget()
+                }
+                .keyboardShortcut(.cancelAction)
+                Button {
                     guard let chosen else { return }
                     model.startTimer(chosen)
                     isOpen = false
+                } label: {
+                    Text("Start").touchTarget()
                 }
                 .keyboardShortcut(.defaultAction)
                 .disabled(chosen == nil || isGoing)

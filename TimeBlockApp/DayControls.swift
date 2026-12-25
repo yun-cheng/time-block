@@ -29,6 +29,7 @@ struct DayButtonStyle: ButtonStyle {
                 .opacity(isEnabled ? 1 : 0.4)
                 .contentShape(Capsule())
                 .onHover { isHovered = $0 }
+                .touchTarget()
         }
 
         private var fill: Double {
@@ -107,6 +108,7 @@ struct DayPicker: View {
         .buttonStyle(DayButtonStyle(theme: theme))
         // The day's own padding lines the date up with the counter under it, not the button's.
         .padding(.leading, -6)
+        .touchOverhang(.leading, around: 20)
     }
 
     private var shownDate: Date { DayID.date(model.shownDay) ?? .now }
@@ -160,6 +162,7 @@ struct TrackSwitch: View {
         }
         .font(.system(size: 12, weight: .semibold))
         .padding(.trailing, -6)
+        .touchOverhang(.trailing, around: 25)
     }
 }
 
@@ -182,7 +185,11 @@ struct UndoToast: View {
                 button(redo, isRedo: true, titled: false)
             }
         }
+        #if os(iOS)
+        .padding(.horizontal, 4)
+        #else
         .padding(4)
+        #endif
         .background(.regularMaterial, in: Capsule())
         .overlay(Capsule().strokeBorder(.separator))
         .shadow(color: .black.opacity(0.2), radius: 8, y: 2)
@@ -203,8 +210,10 @@ struct UndoToast: View {
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
                 .contentShape(Capsule())
+                .touchTarget()
             }
             .buttonStyle(.borderless)
+            .accessibilityLabel(title)
             .help(title)
         }
     }
