@@ -24,6 +24,7 @@ import org.robolectric.annotation.Config
 import java.time.Instant
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
@@ -312,6 +313,25 @@ class DayModelTest {
             assertEquals(Track.BODY, reopened.settings.track)
             assertEquals(listOf("reading"), reopened.timers.map { it.categoryID })
             assertEquals(model.todayLog, reopened.todayLog)
+        } finally {
+            DayModel.onChange = {}
+        }
+    }
+
+    @Test
+    fun severalChangesDrawTheWidgetOnceAfterTheLast() {
+        val drawn = AtomicInteger()
+        val last = AtomicInteger()
+        val model = model()
+        DayModel.onChange = {
+            drawn.incrementAndGet()
+            last.set(store.load(model.today, model.settings).logs.size)
+            Thread.sleep(200)
+        }
+        try {
+            for (start in 0 until 40 step 4) model.log(start upTo start + 2, "work")
+            eventually(10) { last.get() }
+            assertTrue(drawn.get() <= 3, "Drawn ${drawn.get()} times")
         } finally {
             DayModel.onChange = {}
         }

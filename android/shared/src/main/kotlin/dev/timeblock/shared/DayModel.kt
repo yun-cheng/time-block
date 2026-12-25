@@ -33,6 +33,7 @@ import kotlinx.coroutines.runBlocking
 import java.io.IOException
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 
 /** What clicking an activity does: replace what the selected blocks hold, or add it to them (or take it off). */
 enum class Tool { NORMAL, ADD }
@@ -579,8 +580,12 @@ class DayModel(application: Application) : AndroidViewModel(application) {
         if (log.day == dayLog.day) changed()
     }
 
-    /** Tells what shows the day outside the app that it's changed, once it's saved. */
-    private fun changed() = write { onChange(getApplication<Application>()) }
+    /** Tells what shows the day outside the app that it's changed, once it's saved: once for changes that come faster
+     *  than it's drawn. */
+    private fun changed() {
+        val change = changes.incrementAndGet()
+        write { if (change == changes.get()) onChange(getApplication<Application>()) }
+    }
 
     /** Runs [work] in the background after everything before it, carrying on when the screen closes. */
     private fun write(work: () -> Unit) {
@@ -596,6 +601,9 @@ class DayModel(application: Application) : AndroidViewModel(application) {
     companion object {
         /** Draws the widget or tile again; each app sets its own. */
         var onChange: (Context) -> Unit = {}
+
+        /** How many times the day has changed for what shows it outside the app. */
+        private val changes = AtomicInteger()
 
         @OptIn(ExperimentalCoroutinesApi::class)
         private val saving = CoroutineScope(Dispatchers.IO.limitedParallelism(1))

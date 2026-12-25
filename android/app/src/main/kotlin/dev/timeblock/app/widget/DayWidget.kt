@@ -67,7 +67,9 @@ class DayWidget : AppWidgetProvider() {
         /** Corners of the widget before Android 12, which rounds them itself. */
         private const val CORNER_RADIUS = 20f
 
-        /** Draws every widget again from what's saved, and sets the next time to. */
+        /** Draws every widget again from what's saved, and sets the next time to. One at a time, so a drawing begun
+         *  before a change doesn't end up over the one after it. */
+        @Synchronized
         fun update(context: Context, at: Instant = Instant.now()) {
             val manager = AppWidgetManager.getInstance(context) ?: return
             val ids = manager.getAppWidgetIds(ComponentName(context, DayWidget::class.java))
