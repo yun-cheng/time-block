@@ -103,7 +103,9 @@ fun ActivitiesSheet(model: DayModel, snapshot: DaySnapshot, theme: MoodTheme, ra
             )
             // A new selection starts a new edit.
             key(range, model.selectedLayer) {
-                NoteField(snapshot, theme, range, model.selectedLayer, model::annotate)
+                val layer = remember { model.selectedLayer }
+                val day = remember { model.shownDay }
+                NoteField(snapshot, theme, range, layer) { model.annotate(it, range, layer, day) }
             }
         }
     }

@@ -116,6 +116,26 @@ class DayModelTest {
     }
 
     @Test
+    fun aNoteStaysWithTheBlocksItWasTypedFor() {
+        val model = model()
+        model.log(10 upTo 14, "work")
+        model.log(20 upTo 24, "reading")
+        val day = model.shownDay
+        // The selection goes back to the work as the note's field goes away.
+        model.select(10 upTo 14)
+        model.annotate("Chapter 3", 20 upTo 24, null, day)
+        assertEquals(setOf("Chapter 3"), (20..23).map { model.snapshot.cells[it].note }.toSet())
+        assertEquals(setOf<String?>(null), (10..13).map { model.snapshot.cells[it].note }.toSet())
+        // And with its day, when another shows by then.
+        model.showDay(1)
+        model.log(20 upTo 24, "reading")
+        model.annotate("Chapter 4", 20 upTo 24, null, day)
+        assertEquals(null, model.snapshot.cells[20].note)
+        model.showToday()
+        assertEquals("Chapter 4", model.snapshot.cells[20].note)
+    }
+
+    @Test
     fun aNewEditDropsWhatWasUndone() {
         val model = model()
         model.log(10 upTo 14, "work")

@@ -265,11 +265,13 @@ class DayModel(application: Application) : AndroidViewModel(application) {
         tool = Tool.NORMAL
     }
 
-    /** Writes [note] on the logged blocks selected (or the activity picked out of them), or takes it off with null. */
-    fun annotate(note: String?) {
-        val range = selection ?: return
-        val layer = selectedLayer
-        edit(if (note == null) "Remove Note" else "Edit Note") { log, schedule ->
+    /** Writes [note] on the logged blocks of [range], or on [layer] of them, or takes it off with null: those selected,
+     *  or those it was typed for, when the selection has moved on since. */
+    fun annotate(
+        note: String?, range: Span? = selection, layer: String? = selectedLayer, day: String = shownDay,
+    ) {
+        if (range == null) return
+        edit(if (note == null) "Remove Note" else "Edit Note", day) { log, schedule ->
             log.setNote(note, range, settings.track, schedule, settings.categories, layer)
         }
     }
