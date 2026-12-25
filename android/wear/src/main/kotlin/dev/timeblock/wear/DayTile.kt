@@ -53,10 +53,11 @@ class DayTile : TileService() {
     override fun onTileRequest(
         requestParams: RequestBuilders.TileRequest,
     ): ListenableFuture<TileBuilders.Tile> {
-        val store = DayStore(this)
         val starts = BlockClock.boundaries(Instant.now(), BLOCKS_AHEAD)
+        val snapshots = DayStore(this).snapshots(starts.dropLast(1))
         val timeline = TimelineBuilders.Timeline.Builder()
-        for ((start, end) in starts.zipWithNext()) {
+        for ((block, snapshot) in starts.zipWithNext().zip(snapshots)) {
+            val (start, end) = block
             timeline.addTimelineEntry(
                 TimelineBuilders.TimelineEntry.Builder()
                     .setValidity(
@@ -65,7 +66,7 @@ class DayTile : TileService() {
                             .setEndMillis(end.toEpochMilli())
                             .build())
                     .setLayout(
-                        LayoutElementBuilders.Layout.Builder().setRoot(layout(store.snapshot(start))).build())
+                        LayoutElementBuilders.Layout.Builder().setRoot(layout(snapshot)).build())
                     .build())
         }
         return Futures.immediateFuture(

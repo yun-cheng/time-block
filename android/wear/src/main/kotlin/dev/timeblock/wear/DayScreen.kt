@@ -75,6 +75,7 @@ import dev.timeblock.shared.DayModel
 import dev.timeblock.shared.MoodCopy
 import dev.timeblock.shared.MoodTheme
 import dev.timeblock.shared.hexColor
+import dev.timeblock.shared.moodBackground
 import dev.timeblock.shared.symbolIcon
 import dev.timeblock.shared.toColor
 import java.time.LocalDate

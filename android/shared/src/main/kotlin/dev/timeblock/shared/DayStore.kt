@@ -48,9 +48,17 @@ class DayStore(context: Context) {
     fun savedDays(): List<String> = logs.savedDays()
 
     /** The day at [at] as saved, for what shows it without the app open: in [track], or else the app's view. */
-    fun snapshot(at: Instant = Instant.now(), track: Track? = null): DaySnapshot {
+    fun snapshot(at: Instant = Instant.now(), track: Track? = null): DaySnapshot = snapshots(listOf(at), track).single()
+
+    /** The day at each of [times], for what's worked out ahead: read once for them all. */
+    fun snapshots(times: List<Instant>, track: Track? = null): List<DaySnapshot> {
         val settings = loadSettings()
-        return settings.snapshot(at, loadPlanned(settings.dayID(at), settings), track, timers = loadTimers())
+        val timers = loadTimers()
+        val days = HashMap<String, DayLog>()
+        return times.map { at ->
+            val log = days.getOrPut(settings.dayID(at)) { loadPlanned(settings.dayID(at), settings) }
+            settings.snapshot(at, log, track, timers = timers)
+        }
     }
 
     /** What [file] holds, or null when there's none. One that can't be read is moved aside, so saving doesn't write

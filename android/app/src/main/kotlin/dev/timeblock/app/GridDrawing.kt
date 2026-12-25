@@ -25,6 +25,7 @@ import dev.timeblock.core.Schedule
 import dev.timeblock.shared.CellPaint
 import dev.timeblock.shared.GridLayout
 import dev.timeblock.shared.MoodTheme
+import dev.timeblock.shared.noise
 import kotlin.math.max
 import kotlin.math.sin
 

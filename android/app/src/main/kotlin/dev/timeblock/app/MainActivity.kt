@@ -1,6 +1,7 @@
 package dev.timeblock.app
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -21,8 +22,14 @@ import kotlinx.coroutines.delay
 class MainActivity : ComponentActivity() {
     private val model: DayModel by viewModels()
 
-    // Whatever the answer, alarms are set all the same, and show only with leave to.
-    private val askToNotify = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    // Whatever the answer, alarms are set all the same, and show only with leave to. Left without one, as when the app
+    // is opened again over the question, it's asked again the next time the app starts.
+    private val askToNotify = registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
+        // It's only launched where there is one to ask.
+        @SuppressLint("InlinedApi")
+        val isAnswered = isGranted || shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
+        getPreferences(MODE_PRIVATE).edit { putBoolean(ASKED, isAnswered) }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

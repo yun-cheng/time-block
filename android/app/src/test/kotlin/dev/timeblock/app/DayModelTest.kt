@@ -1,6 +1,10 @@
 package dev.timeblock.app
 
 import android.app.AlarmManager
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.Looper
 import dev.timeblock.core.AppSettings
 import dev.timeblock.core.DayID
 import dev.timeblock.core.DayLog
@@ -11,7 +15,9 @@ import dev.timeblock.core.Span
 import dev.timeblock.core.Template
 import dev.timeblock.core.Track
 import dev.timeblock.core.upTo
+import dev.timeblock.shared.Alarms
 import dev.timeblock.shared.BlockChange
+import dev.timeblock.shared.ClockReceiver
 import dev.timeblock.shared.DayModel
 import dev.timeblock.shared.DayStore
 import dev.timeblock.shared.Tool
@@ -24,11 +30,14 @@ import org.robolectric.annotation.Config
 import java.time.Instant
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.test.fail
 
 /** The model behind the screen, on a day four hours in whatever the time the tests run: its first 48 blocks are over,
  *  and it has 120 more. */
@@ -236,6 +245,42 @@ class DayModelTest {
         assertEquals(162, model.snapshot.status.schedule.awakeBlocks)
     }
 
+    @Test
+    fun aSleepShiftFromTomorrowMovesTheDaysAheadAlone() {
+        val model = model(lunch)
+        val tomorrow = DayID.adding(1, model.today)!!
+        val dayAfter = DayID.adding(2, model.today)!!
+        model.show(dayAfter)
+        model.log(0 upTo 6, "exercise")
+        val today = model.todayLog
+        // An hour earlier to bed tomorrow, and up the morning after.
+        model.startSleepShift(
+            SleepShift(schedule, tomorrow, stepMinutes = 60), Schedule(clock(-5), clock(9)))
+        assertEquals(schedule, model.schedule)
+        assertEquals(today, model.todayLog)
+        // The blocks selected would be others now, and both what's logged and the routine keep their clock times.
+        assertNull(model.selection)
+        assertEquals((12..17).toList(), model.blocks("exercise"))
+        assertEquals(lunchRange.shifted(12).toList(), model.blocks("lunch"))
+        assertFalse(model.canUndo)
+        eventually(listOf(lunchRange.shifted(12))) {
+            store.load(dayAfter, model.settings).logs.filter { it.categoryID == "lunch" }.map { it.range }
+        }
+    }
+
+    @Test
+    fun aSleepShiftThatMovesNoDayPlannedKeepsUndoAndTheSelection() {
+        val model = model(lunch)
+        model.log(10 upTo 14, "work")
+        model.startSleepShift(
+            SleepShift(schedule, DayID.adding(1, model.today)!!, stepMinutes = 60), Schedule(clock(-5), clock(9)))
+        assertEquals(10 upTo 14, model.selection)
+        assertTrue(model.canUndo)
+        model.undo()
+        assertEquals(emptyList(), model.blocks("work"))
+        assertEquals(lunchRange.toList(), model.blocks("lunch"))
+    }
+
     // Days
 
     @Test
@@ -295,6 +340,64 @@ class DayModelTest {
         // The day gone back from has its routine laid out for its new times, and nothing is written over the other.
         eventually(clock(3)) { store.load(today, model.settings).schedule?.wakeMinute }
         assertEquals(saved, store.load(yesterday, model.settings))
+    }
+
+    // Saving
+
+    @Test
+    fun aModelOpenedRightAfterAnEditHasIt() {
+        // As when the screen closes and opens again while the widget is still being drawn.
+        DayModel.onChange = { Thread.sleep(300) }
+        try {
+            val model = model()
+            model.log(10 upTo 14, "work")
+            model.startTimer("reading")
+            model.showTrack(Track.BODY)
+            val reopened = DayModel(app)
+            assertEquals(Track.BODY, reopened.settings.track)
+            assertEquals(listOf("reading"), reopened.timers.map { it.categoryID })
+            assertEquals(model.todayLog, reopened.todayLog)
+        } finally {
+            DayModel.onChange = {}
+        }
+    }
+
+    @Test
+    fun aChangeOfClockIsDealtWithOffTheMainThread() {
+        val thread = AtomicReference<Thread>()
+        DayModel.onChange = { thread.set(Thread.currentThread()) }
+        try {
+            store.save(AppSettings(schedule))
+            ClockReceiver().let {
+                app.registerReceiver(it, IntentFilter("changed"), Context.RECEIVER_NOT_EXPORTED)
+                app.sendBroadcast(Intent("changed").setPackage(app.packageName))
+            }
+            shadowOf(Looper.getMainLooper()).idle()
+            eventually(true) { thread.get() != null }
+            assertNotEquals(Looper.getMainLooper().thread, thread.get())
+            eventually(true) { "It's bedtime" in alarmTitles() }
+        } finally {
+            DayModel.onChange = {}
+        }
+    }
+
+    @Test
+    fun severalChangesDrawTheWidgetOnceAfterTheLast() {
+        val drawn = AtomicInteger()
+        val last = AtomicInteger()
+        val model = model()
+        DayModel.onChange = {
+            drawn.incrementAndGet()
+            last.set(store.load(model.today, model.settings).logs.size)
+            Thread.sleep(200)
+        }
+        try {
+            for (start in 0 until 40 step 4) model.log(start upTo start + 2, "work")
+            eventually(10) { last.get() }
+            assertTrue(drawn.get() <= 3, "Drawn ${drawn.get()} times")
+        } finally {
+            DayModel.onChange = {}
+        }
     }
 
     // Timers
@@ -365,6 +468,28 @@ class DayModelTest {
         val reopened = DayModel(app)
         assertEquals(listOf<String?>("Reading: time's up"), alarmTitles())
         reopened.stopTimer(reopened.timers.single().id)
-        assertEquals(emptyList(), alarmTitles())
+        eventually(emptyList()) { alarmTitles() }
+    }
+
+    @Test
+    fun remindersKeepComingAfterDaysWithNone() {
+        // On one day of the week alone, three days from now.
+        val today = AppSettings(schedule).dayID(Instant.now())
+        val weekday = DayID.weekday(DayID.adding(3, today)!!)!!
+        store.save(
+            AppSettings(
+                schedule, templates = listOf(lunch.copy(notifies = true, weekdays = setOf(weekday))),
+                notifiesWindDown = false, notifiesBedtime = false))
+        // The app isn't opened again: only the alarms themselves set those after them.
+        var now = Instant.now()
+        repeat(3) {
+            Alarms(app).planFromStore(now)
+            if ("Lunch" in alarmTitles()) return
+            val next = alarms.toList().singleOrNull() ?: fail("Nothing is set to look at the days after")
+            assertNull(alarmTitles().single())
+            @Suppress("DEPRECATION")
+            now = Instant.ofEpochMilli(next.triggerAtMs)
+        }
+        fail("Lunch never came")
     }
 }

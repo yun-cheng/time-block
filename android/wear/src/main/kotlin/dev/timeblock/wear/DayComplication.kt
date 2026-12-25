@@ -25,12 +25,14 @@ class DayComplication : ComplicationDataSourceService() {
         data(SampleDay.snapshot(Schedule.standard, nowMinute = 13 * 60), type)
 
     override fun onComplicationRequest(request: ComplicationRequest, listener: ComplicationRequestListener) {
-        val store = DayStore(this)
-        val now = data(store.snapshot(), request.complicationType)
+        val at = Instant.now()
+        val starts = BlockClock.boundaries(at, BLOCKS_AHEAD)
+        val snapshots = DayStore(this).snapshots(listOf(at) + starts.dropLast(1))
+        val now = data(snapshots.first(), request.complicationType)
         if (now == null) return listener.onComplicationData(null)
-        val entries = BlockClock.boundaries(Instant.now(), BLOCKS_AHEAD).zipWithNext().mapNotNull { (start, end) ->
-            data(store.snapshot(start), request.complicationType)
-                ?.let { TimelineEntry(TimeInterval(start, end), it) }
+        val entries = starts.zipWithNext().zip(snapshots.drop(1)).mapNotNull { (block, snapshot) ->
+            data(snapshot, request.complicationType)
+                ?.let { TimelineEntry(TimeInterval(block.first, block.second), it) }
         }
         listener.onComplicationDataTimeline(ComplicationDataTimeline(now, entries))
     }

@@ -48,9 +48,17 @@ class Alarms(private val context: Context) {
      *  ahead, for a day the app isn't opened. */
     fun plan(settings: AppSettings, today: DayLog, tomorrow: DayLog?, after: Instant = Instant.now()) {
         val reminders = listOfNotNull(today, tomorrow).flatMap { settings.reminders(it, after) }
-        val ids = reminders.map { it.id }.toSet()
+        val ids = reminders.map { it.id }.toMutableSet()
         for (old in preferences.getStringSet(PLANNED, emptySet()).orEmpty() - ids) cancel(old)
         for (reminder in reminders) schedule(reminder.id, reminder.date, reminder.title, reminder.body)
+        // A day with nothing to say, as at the weekend, still sets the days after it, with an alarm that shows nothing.
+        val isQuiet = tomorrow != null && reminders.none { it.id.startsWith("${Reminder.ID_PREFIX}${tomorrow.day}-") }
+        if (isQuiet && settings.templates.any { it.notifies && it.isEnabled && it.weekdays.isNotEmpty() }) {
+            DayID.instant(settings.schedule(tomorrow.day).wakeMinute, tomorrow.day)?.let {
+                ids += NEXT
+                schedule(NEXT, it)
+            }
+        }
         preferences.edit().putStringSet(PLANNED, ids).apply()
     }
 
@@ -66,7 +74,7 @@ class Alarms(private val context: Context) {
         for (timer in store.loadTimers()) set(timer, names[timer.categoryID] ?: timer.categoryID, now)
     }
 
-    private fun schedule(id: String, at: Instant, title: String, body: String) {
+    private fun schedule(id: String, at: Instant, title: String? = null, body: String? = null) {
         val intent = intent(id).putExtra(TITLE, title).putExtra(BODY, body)
         val pending = PendingIntent.getBroadcast(context, 0, intent, flags or PendingIntent.FLAG_UPDATE_CURRENT)
         // Without leave to be exact, as near as the system allows.
@@ -87,6 +95,9 @@ class Alarms(private val context: Context) {
         internal const val TITLE = "title"
         internal const val BODY = "body"
         private const val PLANNED = "planned"
+
+        /** The alarm that only sets the ones after it. */
+        private const val NEXT = "${Reminder.ID_PREFIX}next"
         private const val CHANNEL = "reminders"
 
         /** Shows a notification that opens the app. */
@@ -120,17 +131,33 @@ class Alarms(private val context: Context) {
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.data?.schemeSpecificPart ?: return
-        Alarms.notify(
-            context, id, intent.getStringExtra(Alarms.TITLE) ?: return, intent.getStringExtra(Alarms.BODY) ?: "")
+        intent.getStringExtra(Alarms.TITLE)?.let {
+            Alarms.notify(context, id, it, intent.getStringExtra(Alarms.BODY) ?: "")
+        }
         // Each reminder sets the ones after it, so they keep coming on days the app isn't opened.
-        if (id.startsWith(Reminder.ID_PREFIX)) Alarms(context).planFromStore()
+        if (id.startsWith(Reminder.ID_PREFIX)) inBackground { Alarms(context).planFromStore() }
     }
 }
 
 /** Sets the alarms again after a restart, an update, or a change of clock or time zone. */
 class ClockReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        Alarms(context).planFromStore()
-        DayModel.onChange(context.applicationContext)
+        inBackground {
+            Alarms(context).planFromStore()
+            DayModel.onChange(context.applicationContext)
+        }
+    }
+}
+
+/** Does [work] with the app's own saving, which the system waits for: reading the day and drawing it would hold up the
+ *  screen, and alarms set from before a change would be set over those set after it. */
+private fun BroadcastReceiver.inBackground(work: () -> Unit) {
+    val pending = goAsync()
+    DayModel.inBackground {
+        try {
+            work()
+        } finally {
+            pending.finish()
+        }
     }
 }
