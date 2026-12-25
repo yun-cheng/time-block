@@ -44,6 +44,9 @@ import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.isMetaPressed
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -184,8 +187,9 @@ private fun NoteField(
                 .background(theme.text.copy(alpha = 0.07f), RoundedCornerShape(7.dp))
                 .padding(horizontal = 8.dp, vertical = 7.dp),
         ) {
+            val prompt = if (isMixed) "Several notes" else "Add a note"
             if (text.isEmpty()) {
-                Text(if (isMixed) "Several notes" else "Add a note", color = theme.secondaryText, fontSize = 14.sp)
+                Text(prompt, Modifier.clearAndSetSemantics {}, color = theme.secondaryText, fontSize = 14.sp)
             }
             BasicTextField(
                 text, { text = it },
@@ -193,8 +197,13 @@ private fun NoteField(
                 textStyle = TextStyle(color = theme.text, fontSize = 14.sp),
                 cursorBrush = SolidColor(theme.text),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { commit.value() }),
-                modifier = Modifier.fillMaxWidth())
+                keyboardActions = KeyboardActions(onDone = {
+                    commit.value()
+                    defaultKeyboardAction(ImeAction.Done)
+                }),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { contentDescription = prompt })
         }
     }
 }

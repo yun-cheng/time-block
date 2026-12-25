@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.timeblock.app.settings.SettingsPanel
+import dev.timeblock.app.settings.settingsColors
 import dev.timeblock.core.DaySnapshot
 import dev.timeblock.core.Mood
 import dev.timeblock.core.Track
@@ -121,7 +122,7 @@ fun DayScreen(model: DayModel, isDark: Boolean) {
                             .width(1.dp))
                     Box(
                         Modifier
-                            .background(theme.backgroundBottom)
+                            .background(settingsColors(isDark).background)
                             .windowInsetsPadding(
                                 WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Vertical)),
                     ) {
@@ -133,7 +134,7 @@ fun DayScreen(model: DayModel, isDark: Boolean) {
                     }
                 }
             }
-            if (showsSettings && !hasRoom) SettingsSheet(model, isDark, theme) { showsSettings = false }
+            if (showsSettings && !hasRoom) SettingsSheet(model, isDark) { showsSettings = false }
         }
         val selection = model.selection
         if (showsActivities && selection != null) {
@@ -173,11 +174,11 @@ private fun KeepShownDay(model: DayModel) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SettingsSheet(model: DayModel, isDark: Boolean, theme: MoodTheme, onDismiss: () -> Unit) {
+private fun SettingsSheet(model: DayModel, isDark: Boolean, onDismiss: () -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = theme.backgroundBottom,
+        containerColor = settingsColors(isDark).background,
     ) {
         SettingsPanel(model, isDark, Modifier.fillMaxSize())
     }
