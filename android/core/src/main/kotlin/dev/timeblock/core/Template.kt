@@ -59,7 +59,7 @@ data class Template(
             Anchor.BED -> schedule.awakeBlocks - offset / Schedule.BLOCK_MINUTES
             Anchor.AFTER -> following?.let { it + offset / Schedule.BLOCK_MINUTES }
         } ?: return Span.empty
-        val range = Span(start, start + length)
+        val range = Span(start, start + max(0, length))
         return range.clamped(Span(0, max(0, schedule.awakeBlocks)))
     }
 

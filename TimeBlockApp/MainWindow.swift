@@ -116,6 +116,8 @@ struct MainWindow: View {
                 TimerDialog(model: model, theme: theme, isOpen: $showsTimerStarter)
             }
         }
+        // The text around the blocks grows with the text size as far as it still fits beside them.
+        .dynamicTypeSize(.large ... .xxLarge)
         .inspector(isPresented: $model.showsSettings) {
             SettingsView(model: model)
                 .inspectorColumnWidth(Self.settingsWidth)
@@ -157,7 +159,12 @@ extension MainWindow {
         }
     }
 
+    #if os(iOS)
+    /// Wider than the Mac's, whose text is smaller, so each setting's name and value fit on a line.
+    private static let settingsWidth: CGFloat = 344
+    #else
     private static let settingsWidth: CGFloat = 320
+    #endif
 
     #if os(macOS)
     /// The day in its scroll view, with what shows over it.

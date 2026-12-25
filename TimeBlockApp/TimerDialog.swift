@@ -60,7 +60,7 @@ struct TimerDialog: View {
                 presets(minutes)
             } else {
                 Text("It counts up from zero until you stop it.")
-                    .font(.system(size: 11))
+                    .dayFont(11)
                     .foregroundStyle(theme.secondaryText)
             }
             Divider()
@@ -91,11 +91,11 @@ struct TimerDialog: View {
     /// The activity picked, and whether it has a timer going, under it when there's no room beside.
     private func activityRow(_ snapshot: DaySnapshot, isGoing: Bool) -> some View {
         let going = Text("Has a timer going")
-            .font(.system(size: 11))
+            .dayFont(11)
             .foregroundStyle(theme.secondaryText)
         let picked = HStack(spacing: 10) {
             Text("Activity")
-                .font(.system(size: 13, weight: .semibold))
+                .dayFont(13, weight: .semibold)
                 .foregroundStyle(theme.secondaryText)
             activityButton(snapshot)
         }
@@ -139,7 +139,7 @@ struct TimerDialog: View {
                     Text(title)
                 }
             }
-            .font(.system(size: 12, weight: .semibold))
+            .dayFont(12, weight: .semibold)
             .foregroundStyle(isPicked ? theme.backgroundBottom : theme.secondaryText)
             .padding(.horizontal, 12)
             .padding(.vertical, 5)
@@ -163,10 +163,10 @@ struct TimerDialog: View {
                 Text(category?.name ?? "Choose Activity")
                     .foregroundStyle(category == nil ? theme.secondaryText : theme.text)
                 Image(systemName: "chevron.down")
-                    .font(.system(size: 9, weight: .bold))
+                    .dayFont(9, weight: .bold)
                     .foregroundStyle(theme.secondaryText)
             }
-            .font(.system(size: 14, weight: .semibold))
+            .dayFont(14, weight: .semibold)
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
             .background(RoundedRectangle(cornerRadius: 7).fill(theme.text.opacity(0.07)))
@@ -190,7 +190,7 @@ struct TimerDialog: View {
     /// The length's hours and minutes, typed or picked, and its blocks; under them in a dialog too narrow for one row.
     private func lengthFields(_ minutes: Int) -> some View {
         let blocks = Text("\(CountdownLength.blocks(minutes)) blocks")
-            .font(.system(size: 11))
+            .dayFont(11)
             .foregroundStyle(theme.secondaryText)
             .fixedSize()
         return ViewThatFits(in: .horizontal) {
@@ -233,7 +233,7 @@ struct TimerDialog: View {
                           systemImage: showsHours ? "chevron.up" : "chevron.down")
                 }
                 .buttonStyle(.borderless)
-                .font(.system(size: 11))
+                .dayFont(11)
                 .foregroundStyle(theme.secondaryText)
                 .help(showsHours ? "Show five-minute blocks, up to 3 hours" : "Show an hour to a block, up to 24 hours")
             }
@@ -281,7 +281,7 @@ struct TimerDialog: View {
     private func action(_ title: String, systemImage: String, help: String, perform: @escaping () -> Void) -> some View {
         Button(action: perform) {
             Label(title, systemImage: systemImage)
-                .font(.system(size: 11, weight: .medium))
+                .dayFont(11, weight: .medium)
                 .padding(.vertical, 4)
         }
         .buttonStyle(.borderless)

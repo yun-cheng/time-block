@@ -30,7 +30,7 @@ struct NoteField: View {
                 .focused($isFocused)
                 .onSubmit(commit)
         }
-        .font(.system(size: 12))
+        .dayFont(12)
         .onChange(of: isFocused) { _, focused in
             if !focused { commit() }
         }

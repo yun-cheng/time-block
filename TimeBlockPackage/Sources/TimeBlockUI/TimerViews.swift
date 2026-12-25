@@ -74,16 +74,19 @@ public struct TimerList: View {
         return HStack(spacing: 8) {
             Label(name(of: timer), systemImage: category?.symbol ?? "questionmark")
                 .foregroundStyle(category.map { theme.color(of: $0) } ?? theme.text)
-                .font(.system(size: 12, weight: .semibold))
+                .dayFont(12, weight: .semibold)
                 .lineLimit(1)
             Spacer(minLength: 4)
             Image(systemName: timer.countdown == nil ? "stopwatch" : "timer")
                 .foregroundStyle(theme.secondaryText)
+                .accessibilityHidden(true)
                 .help(timer.countdown.map { "Counting down from \(Int($0) / 60) min" } ?? "Counting up")
             Text(Self.clock(remaining ?? timer.elapsed(at: date)))
-                .font(.system(size: 13, weight: .bold, design: .monospaced))
+                .dayFont(13, weight: .bold, design: .monospaced)
                 .foregroundStyle(isOver ? theme.accent : theme.text)
                 .help(isOver ? "Over its countdown" : "")
+                .accessibilityLabel(Self.spoken(timer, at: date))
+                .accessibilityAddTraits(.updatesFrequently)
             Button {
                 controls.stop(timer.id)
             } label: {
@@ -111,6 +114,13 @@ public struct TimerList: View {
         .padding(.vertical, 5)
         #endif
         .background(RoundedRectangle(cornerRadius: 7).fill(theme.text.opacity(0.07)))
+    }
+
+    /// "4 minutes, 7 seconds left", "over by 2 minutes", or just the time when it counts up.
+    private static func spoken(_ timer: LiveTimer, at date: Date) -> String {
+        guard let remaining = timer.remaining(at: date) else { return spokenDuration(seconds: Int(timer.elapsed(at: date))) }
+        return remaining <= -1
+            ? "over by \(spokenDuration(seconds: Int(-remaining)))" : "\(spokenDuration(seconds: Int(remaining))) left"
     }
 
     /// "4:07", "1:02:03", or "−2:13" past zero.

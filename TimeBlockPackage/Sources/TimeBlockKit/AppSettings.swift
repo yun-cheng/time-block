@@ -338,7 +338,7 @@ public struct GridMarks: Codable, Hashable, Sendable {
 
     /// Blocks between the wider gaps, or nil when there are none.
     public var blocksPerGroup: Int? {
-        gapMinutes > 0 ? gapMinutes / Schedule.blockMinutes : nil
+        gapMinutes >= Schedule.blockMinutes ? gapMinutes / Schedule.blockMinutes : nil
     }
 
     /// The minutes past the hour written above the grid; the hour labels stand for :00.
@@ -361,8 +361,12 @@ public enum SettingsStore {
             defaults.set(unsigned, forKey: key)
             data = unsigned
         }
-        guard let data, let settings = try? JSONDecoder().decode(AppSettings.self, from: data)
-        else { return .standard }
+        guard let data else { return .standard }
+        guard let settings = try? JSONDecoder().decode(AppSettings.self, from: data) else {
+            // Kept aside, as saving the standard ones writes over them.
+            defaults.set(data, forKey: "\(key).unreadable")
+            return .standard
+        }
         return settings
     }
 

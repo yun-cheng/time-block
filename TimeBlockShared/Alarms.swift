@@ -4,26 +4,33 @@ import UserNotifications
 
 /// Says when a countdown gets to zero, with a notification and a sound, even while the app is in front; the timer
 /// keeps counting past it. Says when the day's reminders come too.
+@MainActor
 final class Alarms: NSObject, UNUserNotificationCenterDelegate {
     override init() {
         super.init()
         UNUserNotificationCenter.current().delegate = self
     }
 
+    /// The countdowns whose alarms are wanted, which can be stopped while leave to notify is being asked.
+    private var countdowns: Set<UUID> = []
+
     /// Sets the alarm for a countdown, asking leave to notify the first time.
-    func set(for timer: LiveTimer, name: String, at date: Date) {
-        guard let zero = timer.zeroDate, let countdown = timer.countdown, zero > date else { return }
+    func set(for timer: LiveTimer, name: String) {
+        guard let zero = timer.zeroDate, let countdown = timer.countdown else { return }
+        countdowns.insert(timer.id)
         let content = UNMutableNotificationContent()
         content.title = "\(name): time's up"
         content.body = "\(Int(countdown) / 60) min done. The timer keeps going until you stop it."
         content.sound = .default
-        let request = UNNotificationRequest(
-            identifier: timer.id.uuidString, content: content,
-            trigger: UNTimeIntervalNotificationTrigger(timeInterval: zero.timeIntervalSince(date), repeats: false))
         let center = UNUserNotificationCenter.current()
         Task {
             guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true else { return }
-            try? await center.add(request)
+            // Counted from now, however long you took to answer.
+            let left = zero.timeIntervalSinceNow
+            guard countdowns.contains(timer.id), left > 0 else { return }
+            try? await center.add(UNNotificationRequest(
+                identifier: timer.id.uuidString, content: content,
+                trigger: UNTimeIntervalNotificationTrigger(timeInterval: left, repeats: false)))
         }
     }
 
@@ -59,6 +66,7 @@ final class Alarms: NSObject, UNUserNotificationCenterDelegate {
     }
 
     func cancel(_ id: UUID) {
+        countdowns.remove(id)
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [id.uuidString])
     }
 

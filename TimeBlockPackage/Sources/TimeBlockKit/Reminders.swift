@@ -20,6 +20,15 @@ public struct Reminder: Hashable, Sendable {
 
     /// Minutes past bedtime to say so again, as the day turns to dread and then to nightmare.
     public static let pastBedtimeMinutes = [30, 120]
+
+    /// The most notifications iOS keeps waiting for an app; it drops the rest.
+    public static let mostPending = 64
+
+    /// As many of `reminders` as can wait at once beside `others`, such as timers' alarms: the soonest, in order. The
+    /// rest are set as those come.
+    public static func soonest(_ reminders: [Reminder], leavingRoomFor others: Int = 0) -> [Reminder] {
+        Array(reminders.sorted { $0.date < $1.date }.prefix(max(0, mostPending - others)))
+    }
 }
 
 extension AppSettings {
@@ -69,6 +78,8 @@ extension AppSettings {
             }
             for minutes in Reminder.pastBedtimeMinutes {
                 let block = bed + minutes / Schedule.blockMinutes
+                // Not once the next day has come.
+                guard schedule.wakeMinute + block * Schedule.blockMinutes < 24 * 60 + schedule.rolloverMinute else { continue }
                 let past = minutes < 60 ? "\(minutes) minutes" : "\(minutes / 60) hours"
                 reminders.append((
                     block, "past-bedtime-\(minutes)", "\(past) past bedtime",

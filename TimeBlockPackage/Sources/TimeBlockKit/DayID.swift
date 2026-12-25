@@ -1,12 +1,20 @@
 import Foundation
 
-/// Days as "2026-10-26", the way `Schedule.dayID` writes them.
+/// Days as "2026-10-26", the way `Schedule.dayID` writes them: in the Gregorian calendar whatever the device's, so a day
+/// keeps its name when that changes, and on other devices.
 public enum DayID {
+    private static func gregorian(_ calendar: Calendar) -> Calendar {
+        guard calendar.identifier != .gregorian else { return calendar }
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        return gregorian
+    }
+
     public static func date(_ day: String, calendar: Calendar = .current) -> Date? {
         let parts = day.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3 else { return nil }
         // Noon, clear of daylight saving changes.
-        return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
+        return gregorian(calendar).date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
     }
 
     /// The moment a minute of `day`'s timeline comes (see `Schedule.timelineMinute`), which counts on past midnight.
@@ -21,7 +29,7 @@ public enum DayID {
     }
 
     public static func string(from date: Date, calendar: Calendar = .current) -> String {
-        let ymd = calendar.dateComponents([.year, .month, .day], from: date)
+        let ymd = gregorian(calendar).dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", ymd.year ?? 0, ymd.month ?? 0, ymd.day ?? 0)
     }
 

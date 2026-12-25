@@ -5,7 +5,6 @@ import kotlinx.serialization.Serializable
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.math.floor
-import kotlin.math.max
 
 /** A day's waking window. Times are minutes after midnight. */
 @Serializable
@@ -13,8 +12,9 @@ data class Schedule(
     val wakeMinute: Int,
     /** A bedtime at or before [wakeMinute] is read as after midnight (e.g. 01:00). */
     val bedMinute: Int,
-    /** Clock times before this still belong to the previous day, so 01:30 counts as "tonight", not tomorrow. */
-    val rolloverMinute: Int = max(0, wakeMinute - 120),
+    /** Clock times before this still belong to the previous day, so 01:30 counts as "tonight", not tomorrow. Two hours
+     *  before waking, or at a bedtime later than that, so every block of the day comes before the next. */
+    val rolloverMinute: Int = maxOf(0, wakeMinute - 120, if (bedMinute <= wakeMinute) bedMinute else 0),
 ) {
     /** One end of the waking day. */
     @Serializable

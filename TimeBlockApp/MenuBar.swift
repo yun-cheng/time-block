@@ -60,22 +60,23 @@ struct MenuBarPanel: View {
                     openWindow(id: "main")
                     NSApp.activate()
                 } label: {
-                    Image(systemName: "macwindow")
+                    Label("Open Time Block", systemImage: "macwindow")
                 }
                 .help("Open Time Block")
                 Button {
                     showSettings(model, openWindow: openWindow)
                 } label: {
-                    Image(systemName: "gearshape")
+                    Label("Settings", systemImage: "gearshape")
                 }
                 .help("Settings")
                 Button {
                     NSApp.terminate(nil)
                 } label: {
-                    Image(systemName: "power")
+                    Label("Quit Time Block", systemImage: "power")
                 }
                 .help("Quit Time Block")
             }
+            .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
             .padding(.horizontal, 12)
             .padding(.vertical, 8)

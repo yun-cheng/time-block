@@ -61,7 +61,7 @@ public struct CategoryChip: View {
                 Text(name)
                     .foregroundStyle(isSelected ? filledText : theme.secondaryText)
             }
-            .font(.system(size: 11, weight: isSelected ? .bold : .medium))
+            .dayFont(11, weight: isSelected ? .bold : .medium)
             .lineLimit(1)
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
@@ -195,7 +195,7 @@ public struct CategoryPalette: View {
             .padding(3)
             if isSearching, shown.isEmpty {
                 Text("Nothing matches \u{201C}\(query)\u{201D}.")
-                    .font(.system(size: 11))
+                    .dayFont(11)
                     .foregroundStyle(theme.secondaryText)
             }
         }
@@ -232,7 +232,7 @@ public struct CategoryPalette: View {
                 .help("Clear search")
             }
         }
-        .font(.system(size: 12))
+        .dayFont(12)
         .padding(.horizontal, 8)
         .padding(.vertical, 5)
         .background(RoundedRectangle(cornerRadius: 7).fill(theme.text.opacity(0.07)))
@@ -244,7 +244,7 @@ public struct CategoryPalette: View {
         VStack(alignment: .leading, spacing: 1) {
             sidebarRow("Starred", tint: theme.text, isPicked: groupID == nil, help: "Show starred activities") {
                 Image(systemName: "star.fill")
-                    .font(.system(size: 10))
+                    .dayFont(10)
                     .foregroundStyle(theme.secondaryText)
             } action: {
                 groupID = nil
@@ -275,7 +275,7 @@ public struct CategoryPalette: View {
                 mark()
                     .frame(width: 10)
                 Text(name)
-                    .font(.system(size: 13, weight: isLit ? .semibold : .regular))
+                    .dayFont(13, weight: isLit ? .semibold : .regular)
                     .foregroundStyle(isLit ? theme.text : theme.secondaryText)
                     .lineLimit(1)
                 Spacer(minLength: 0)

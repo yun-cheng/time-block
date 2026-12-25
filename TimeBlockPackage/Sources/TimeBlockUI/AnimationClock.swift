@@ -6,14 +6,16 @@ extension EnvironmentValues {
 }
 
 /// The clock an animated part of the day runs on, in seconds, at 15 fps: plenty for the pulse and horror effects. Only
-/// what moves goes in one, so a frame draws just that again, not the whole day. Off, it stays at 0, a still frame.
+/// what moves goes in one, so a frame draws just that again, not the whole day. Off, or with Reduce Motion on,
+/// it stays at 0, a still frame.
 struct AnimationClock<Content: View>: View {
     var isOn: Bool
     @ViewBuilder var content: (Double) -> Content
     @Environment(\.pausesAnimation) private var isPaused
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     var body: some View {
-        if isOn {
+        if isOn, !reducesMotion {
             TimelineView(.animation(minimumInterval: 1.0 / 15, paused: isPaused)) { context in
                 content(context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 10_000))
             }

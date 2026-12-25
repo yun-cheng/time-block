@@ -48,30 +48,38 @@ public struct WidgetContent: View {
     }
 
     public var body: some View {
-        switch family {
-        case .small: small
-        case .medium: medium
-        case .large: large
+        Group {
+            switch family {
+            case .small: small
+            case .medium: medium
+            case .large: large
+            }
         }
+        // A widget's size is what it is, whatever the text's.
+        .dynamicTypeSize(.large)
     }
 
     /// Ring of the day with the counter in the middle.
     private var small: some View {
-        ZStack {
+        // Past bedtime the day winds onto a ring inside the first, which leaves less room.
+        let isOver = snapshot.status.overtimeBlocks > 0
+        return ZStack {
             DayRingView(snapshot: snapshot, theme: theme)
             VStack(spacing: 0) {
                 if snapshot.track != .activity {
                     Image(systemName: snapshot.track.symbol)
-                        .font(.system(size: 11, weight: .semibold))
+                        .dayFont(11, weight: .semibold)
                         .foregroundStyle(theme.secondaryText)
                 }
-                CounterView(value: snapshot.status.blocksLeft, theme: theme, size: 36, total: snapshot.status.schedule.awakeBlocks)
+                CounterView(
+                    value: snapshot.status.blocksLeft, theme: theme, size: isOver ? 26 : 36,
+                    total: snapshot.status.schedule.awakeBlocks)
                 Text(MoodCopy.caption(snapshot.mood))
-                    .font(.system(size: 9, weight: .semibold))
+                    .dayFont(9, weight: .semibold)
                     .foregroundStyle(theme.secondaryText)
                     .multilineTextAlignment(.center)
             }
-            .padding(.horizontal, 30)
+            .padding(.horizontal, isOver ? 38 : 30)
         }
         .padding(8)
     }
@@ -82,7 +90,7 @@ public struct WidgetContent: View {
             VStack(alignment: .leading, spacing: 2) {
                 CounterView(value: snapshot.status.blocksLeft, theme: theme, size: 44, total: snapshot.status.schedule.awakeBlocks)
                 Text(MoodCopy.caption(snapshot.mood))
-                    .font(.system(size: 11, weight: .semibold))
+                    .dayFont(11, weight: .semibold)
                     .foregroundStyle(theme.secondaryText)
                 Spacer(minLength: 0)
                 NowChip(snapshot: snapshot, theme: theme)
@@ -100,7 +108,7 @@ public struct WidgetContent: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 CounterView(value: snapshot.status.blocksLeft, theme: theme, size: 38, total: snapshot.status.schedule.awakeBlocks)
                 Text(MoodCopy.caption(snapshot.mood))
-                    .font(.system(size: 12, weight: .semibold))
+                    .dayFont(12, weight: .semibold)
                     .foregroundStyle(theme.secondaryText)
                 Spacer(minLength: 0)
                 NowChip(snapshot: snapshot, theme: theme)
@@ -109,7 +117,7 @@ public struct WidgetContent: View {
             StoryBar(snapshot: snapshot, theme: theme)
             if let line = MoodCopy.line(snapshot.mood) {
                 Text(line)
-                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .dayFont(11, weight: .bold, design: .monospaced)
                     .foregroundStyle(theme.accent)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -158,15 +166,15 @@ struct NowChip: View {
         if snapshot.currentCell?.isOvertime == true {
             Label("Go to sleep", systemImage: "moon.zzz.fill")
                 .foregroundStyle(theme.accent)
-                .font(.system(size: 11, weight: .semibold))
+                .dayFont(11, weight: .semibold)
         } else if let category = snapshot.currentCategory {
             Label(category.name, systemImage: category.symbol)
                 .foregroundStyle(theme.color(of: category))
-                .font(.system(size: 11, weight: .semibold))
+                .dayFont(11, weight: .semibold)
         } else {
             Label("Unlogged", systemImage: "questionmark.square.dashed")
                 .foregroundStyle(theme.secondaryText)
-                .font(.system(size: 11, weight: .semibold))
+                .dayFont(11, weight: .semibold)
         }
     }
 }
@@ -177,7 +185,7 @@ struct StatsLine: View {
 
     var body: some View {
         Text("\(snapshot.status.blocksUsed) used · \(snapshot.loggedCount) logged")
-            .font(.system(size: 10, weight: .medium).monospacedDigit())
+            .dayFont(10, weight: .medium).monospacedDigit()
             .foregroundStyle(theme.secondaryText)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
@@ -215,13 +223,14 @@ struct Legend: View {
                     .fill(Color(rgb: theme.grade(total.color)))
                     .frame(width: fontSize * 0.7, height: fontSize * 0.7)
                 Text(total.name)
-                    .font(.system(size: fontSize, weight: .semibold))
+                    .dayFont(fontSize, weight: .semibold)
                     .foregroundStyle(theme.text)
                 Text(durationText(blocks: total.blocks))
-                    .font(.system(size: fontSize, weight: .medium).monospacedDigit())
+                    .dayFont(fontSize, weight: .medium).monospacedDigit()
                     .foregroundStyle(theme.secondaryText)
             }
             .lineLimit(1)
+            .accessibilityElement(children: .combine)
         }
     }
 }
@@ -258,6 +267,8 @@ struct StoryBar: View {
             }
         }
         .frame(height: 10)
+        // The legend says it.
+        .accessibilityHidden(true)
     }
 }
 

@@ -55,7 +55,7 @@ public struct Template: Identifiable, Codable, Hashable, Sendable {
         case .after: end.map { $0 + offset / Schedule.blockMinutes }
         }
         guard let start else { return 0..<0 }
-        let range = start..<(start + length)
+        let range = start..<(start + max(0, length))
         return range.clamped(to: 0..<max(0, schedule.awakeBlocks))
     }
 

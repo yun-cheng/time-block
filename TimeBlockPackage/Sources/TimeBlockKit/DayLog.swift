@@ -33,11 +33,16 @@ public struct DayLog: Codable, Hashable, Sendable {
         day = try container.decode(String.self, forKey: .day)
         wakeMinute = try container.decode(Int.self, forKey: .wakeMinute)
         schedule = try container.decodeIfPresent(Schedule.self, forKey: .schedule)
+        // One that covers no blocks, or more than there could be, isn't something the app wrote.
         logs = try container.decode([BlockLog].self, forKey: .logs)
+            .filter { (1...Self.mostBlocks).contains($0.length) && abs($0.startIndex / 2) < Self.mostBlocks }
         // Days saved before templates were never planned.
         isPlanned = try container.decodeIfPresent(Bool.self, forKey: .isPlanned) ?? false
         sessions = try container.decodeIfPresent([TimerSession].self, forKey: .sessions) ?? []
     }
+
+    /// More blocks than a day has, and the night after it.
+    private static let mostBlocks = 2 * 24 * Schedule.blocksPerHour
 
     /// The day of the week, as a `Calendar` weekday (1 is Sunday).
     public func weekday(calendar: Calendar = .current) -> Int? {
@@ -190,12 +195,13 @@ public struct DayLog: Codable, Hashable, Sendable {
     /// category's track. What templates logged from `index` on before is taken back first, so a changed template
     /// moves; blocks before `index` keep what they had. One that starts after an activity is laid out after each
     /// time that day it's logged or pre-logged, and not at all when it isn't. Paused templates, and ones for retired
-    /// activities, log nothing.
+    /// activities, log nothing. A note written on what one pre-logged goes on what it pre-logs instead.
     public mutating func plan(
         _ templates: [Template], from index: Int = 0, schedule: Schedule,
         categories: [BlockCategory] = BlockCategory.defaults, calendar: Calendar = .current
     ) {
         rebase(to: schedule)
+        let notes = Self.notes(on: logs.filter { $0.source == .template && $0.range.upperBound > index })
         logs = logs.compactMap { log in
             guard log.source == .template, log.range.upperBound > index else { return log }
             guard log.startIndex < index else { return nil }
@@ -205,11 +211,13 @@ public struct DayLog: Codable, Hashable, Sendable {
         }
         let comingBack = templates.filter { comesBack($0, calendar: calendar) }
         for template in comingBack where template.anchor != .after {
-            preLog(template, in: template.range(in: schedule), from: index, categories: categories)
+            preLog(template, in: template.range(in: schedule), from: index, note: notes[template.id], categories: categories)
         }
         for template in Template.inLayingOrder(comingBack) {
             for end in ends(of: template) {
-                preLog(template, in: template.range(in: schedule, following: end), from: index, categories: categories)
+                preLog(
+                    template, in: template.range(in: schedule, following: end), from: index, note: notes[template.id],
+                    categories: categories)
             }
         }
         logs = Self.joined(logs)
@@ -231,17 +239,23 @@ public struct DayLog: Codable, Hashable, Sendable {
             let ends = ends(of: template)
             let old = before.ends(of: template)
             guard ends != old else { continue }
+            var moved: [BlockLog] = []
             if let track = categories.first(where: { $0.id == template.categoryID })?.track {
                 for end in old where !ends.contains(end) {
                     let range = template.range(in: schedule, following: end)
                     guard range.upperBound > index else { continue }
-                    logs = split(max(index, range.lowerBound)..<range.upperBound, in: track, categories: categories) {
+                    let (kept, cut) = split(max(index, range.lowerBound)..<range.upperBound, in: track, categories: categories) {
                         $0.templateID == template.id
-                    }.kept
+                    }
+                    logs = kept
+                    moved += cut
                 }
             }
+            let note = Self.notes(on: moved)[template.id]
             for end in ends where !old.contains(end) {
-                preLog(template, in: template.range(in: schedule, following: end), from: index, categories: categories)
+                preLog(
+                    template, in: template.range(in: schedule, following: end), from: index, note: note,
+                    categories: categories)
             }
             changed = true
         }
@@ -270,9 +284,17 @@ public struct DayLog: Codable, Hashable, Sendable {
         template.isEnabled && weekday(calendar: calendar).map(template.weekdays.contains) == true
     }
 
-    /// Pre-logs `template` in the blocks of `range` from `index` on that are still free in its category's track.
+    /// The note written on each template's `logs`, by its id; none for one with several, which don't say what goes where.
+    private static func notes(on logs: [BlockLog]) -> [String: String] {
+        Dictionary(grouping: logs.filter { $0.note != nil }, by: { $0.templateID ?? "" }).compactMapValues { logs in
+            Set(logs.map(\.note)).count == 1 ? logs.first?.note : nil
+        }
+    }
+
+    /// Pre-logs `template` in the blocks of `range` from `index` on that are still free in its category's track, with
+    /// `note` on them.
     private mutating func preLog(
-        _ template: Template, in range: Range<Int>, from index: Int, categories: [BlockCategory]
+        _ template: Template, in range: Range<Int>, from index: Int, note: String?, categories: [BlockCategory]
     ) {
         guard let category = categories.first(where: { $0.id == template.categoryID }), !category.isRetired else {
             return
@@ -281,7 +303,7 @@ public struct DayLog: Codable, Hashable, Sendable {
         let taken = Set(logs.filter { trackOf[$0.categoryID] == category.track }.flatMap(\.range))
         logs += Self.runs(in: range.clamped(to: index..<max(index, range.upperBound))) { !taken.contains($0) }.map {
             BlockLog(
-                startIndex: $0.lowerBound, length: $0.count, categoryID: category.id, source: .template,
+                startIndex: $0.lowerBound, length: $0.count, categoryID: category.id, note: note, source: .template,
                 templateID: template.id)
         }
     }
@@ -406,12 +428,12 @@ public struct LogStore: Sendable {
         }
     }
 
-    /// The saved logs for `day`, or an empty day. A file that can't be read is moved aside first, out of the days
-    /// (which are ".json"), so saving the empty day doesn't write over it.
+    /// The saved logs for `day`, or an empty day. A file that can't be read, or that's another day's, is moved aside
+    /// first, out of the days (which are ".json"), so saving the empty day doesn't write over it.
     public func load(day: String, wakeMinute: Int) -> DayLog {
         let url = url(for: day)
         guard let data = try? Data(contentsOf: url) else { return DayLog(day: day, wakeMinute: wakeMinute) }
-        guard let log = try? JSONDecoder().decode(DayLog.self, from: data) else {
+        guard let log = try? JSONDecoder().decode(DayLog.self, from: data), log.day == day else {
             try? FileManager.default.moveItem(
                 at: url, to: directory.appending(path: "\(day).\(Int(Date().timeIntervalSince1970)).unreadable"))
             return DayLog(day: day, wakeMinute: wakeMinute)

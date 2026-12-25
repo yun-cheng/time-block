@@ -50,5 +50,7 @@ public struct CounterView: View {
         .monospacedDigit()
         .lineLimit(1)
         .minimumScaleFactor(0.5)
+        .accessibilityElement()
+        .accessibilityLabel((value < 0 ? "minus \(-value)" : "\(value)") + (total.map { " of \($0)" } ?? ""))
     }
 }

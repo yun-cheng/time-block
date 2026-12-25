@@ -7,6 +7,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.time.Instant
 import java.time.ZoneId
+import kotlin.math.abs
 import kotlin.math.max
 
 /** One day's logs in every track, as saved on disk. Each change gives a new day rather than changing this one. */
@@ -184,13 +185,14 @@ data class DayLog(
      * category's track. What templates logged from [from] on before is taken back first, so a changed template moves;
      * blocks before [from] keep what they had. One that starts after an activity is laid out after each time that day
      * it's logged or pre-logged, and not at all when it isn't. Paused templates, and ones for retired activities, log
-     * nothing.
+     * nothing. A note written on what one pre-logged goes on what it pre-logs instead.
      */
     fun plan(
         templates: List<Template>, from: Int = 0, schedule: Schedule,
         categories: List<BlockCategory> = BlockCategories.defaults,
     ): DayLog {
         val day = rebased(schedule)
+        val notes = notes(day.logs.filter { it.source == BlockLog.Source.TEMPLATE && it.range.upperBound > from })
         var logs = day.logs.mapNotNull { log ->
             when {
                 log.source != BlockLog.Source.TEMPLATE || log.range.upperBound <= from -> log
@@ -200,11 +202,11 @@ data class DayLog(
         }
         val comingBack = templates.filter(::comesBack)
         for (template in comingBack.filter { it.anchor != Template.Anchor.AFTER }) {
-            logs = preLog(logs, template, template.range(schedule), from, categories)
+            logs = preLog(logs, template, template.range(schedule), from, notes[template.id], categories)
         }
         for (template in Template.inLayingOrder(comingBack)) {
             for (end in ends(logs, template)) {
-                logs = preLog(logs, template, template.range(schedule, end), from, categories)
+                logs = preLog(logs, template, template.range(schedule, end), from, notes[template.id], categories)
             }
         }
         return day.copy(logs = joined(logs), isPlanned = true)
@@ -226,18 +228,22 @@ data class DayLog(
             val ends = ends(logs, template)
             val old = ends(previous.logs, template)
             if (ends == old) continue
+            val moved = mutableListOf<BlockLog>()
             val track = categories.firstOrNull { it.id == template.categoryID }?.track
             if (track != null) {
                 for (end in old.filter { it !in ends }) {
                     val range = template.range(schedule, end)
                     if (range.upperBound <= from) continue
-                    logs = split(logs, Span(max(from, range.lowerBound), range.upperBound), track, categories) {
-                        it.templateID == template.id
-                    }.first
+                    val (kept, cut) = split(
+                        logs, Span(max(from, range.lowerBound), range.upperBound), track, categories,
+                    ) { it.templateID == template.id }
+                    logs = kept
+                    moved += cut
                 }
             }
+            val note = notes(moved)[template.id]
             for (end in ends.filter { it !in old }) {
-                logs = preLog(logs, template, template.range(schedule, end), from, categories)
+                logs = preLog(logs, template, template.range(schedule, end), from, note, categories)
             }
             changed = true
         }
@@ -275,10 +281,17 @@ data class DayLog(
             return ends
         }
 
+        /** The note written on each template's [logs], by its id; none for one with several, which don't say what goes
+         *  where. */
+        private fun notes(logs: List<BlockLog>): Map<String?, String?> =
+            logs.filter { it.note != null }.groupBy { it.templateID }
+                .mapValues { (_, noted) -> noted.map { it.note }.distinct().singleOrNull() }
+
         /** [logs] with [template] pre-logged in the blocks of [range] from [from] on that are still free in its
-         *  category's track. */
+         *  category's track, with [note] on them. */
         private fun preLog(
-            logs: List<BlockLog>, template: Template, range: Span, from: Int, categories: List<BlockCategory>,
+            logs: List<BlockLog>, template: Template, range: Span, from: Int, note: String?,
+            categories: List<BlockCategory>,
         ): List<BlockLog> {
             val category = categories.firstOrNull { it.id == template.categoryID }
             if (category == null || category.isRetired) return logs
@@ -286,7 +299,7 @@ data class DayLog(
             val taken = logs.filter { trackOf[it.categoryID] == category.track }.flatMap { it.range }.toSet()
             return logs + runs(range.clamped(Span(from, max(from, range.upperBound)))) { it !in taken }.map {
                 BlockLog(
-                    startIndex = it.lowerBound, length = it.count, categoryID = category.id,
+                    startIndex = it.lowerBound, length = it.count, categoryID = category.id, note = note,
                     source = BlockLog.Source.TEMPLATE, templateID = template.id)
             }
         }
@@ -367,8 +380,8 @@ data class DayLog(
 
 /** Saves each day's logs as a JSON file in [directory], as the Swift app does. */
 class LogStore(val directory: File) {
-    /** The saved logs for [day], or an empty day. A file that can't be read is moved aside first, out of the days
-     *  (which are ".json"), so saving the empty day doesn't write over it. */
+    /** The saved logs for [day], or an empty day. A file that can't be read, or that's another day's, is moved aside
+     *  first, out of the days (which are ".json"), so saving the empty day doesn't write over it. */
     fun load(day: String, wakeMinute: Int): DayLog {
         val file = file(day)
         val text = try {
@@ -376,12 +389,17 @@ class LogStore(val directory: File) {
         } catch (_: IOException) {
             return DayLog(day, wakeMinute)
         }
-        return try {
+        val log = try {
             TimeBlockJson.decodeFromString(DayLog.serializer(), text)
         } catch (_: IllegalArgumentException) {
-            file.renameTo(File(directory, "$day.${Instant.now().epochSecond}.unreadable"))
-            DayLog(day, wakeMinute)
+            null
         }
+        if (log == null || log.day != day) {
+            file.renameTo(File(directory, "$day.${Instant.now().epochSecond}.unreadable"))
+            return DayLog(day, wakeMinute)
+        }
+        // One that covers no blocks, or more than there could be, isn't something the app wrote.
+        return log.copy(logs = log.logs.filter { it.length in 1..MOST_BLOCKS && abs(it.startIndex / 2) < MOST_BLOCKS })
     }
 
     /** The days with logs saved, oldest first. */
@@ -400,4 +418,9 @@ class LogStore(val directory: File) {
     }
 
     private fun file(day: String) = File(directory, "$day.json")
+
+    private companion object {
+        /** More blocks than a day has, and the night after it. */
+        const val MOST_BLOCKS = 2 * 24 * Schedule.BLOCKS_PER_HOUR
+    }
 }
