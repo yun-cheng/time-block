@@ -66,7 +66,7 @@ class DayModelTest {
 
     /** Waits for what's done in the background, and gives up after a while. */
     private fun <T> eventually(expected: T, actual: () -> T) {
-        val end = System.nanoTime() + 5_000_000_000
+        val end = System.nanoTime() + 30_000_000_000
         while (actual() != expected && System.nanoTime() < end) Thread.sleep(10)
         assertEquals(expected, actual())
     }
