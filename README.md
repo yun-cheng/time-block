@@ -252,6 +252,17 @@ Needs a JDK 17 or later; Android Studio's own will do. Run the Kotlin core's tes
 cd android && JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradlew :core:test
 ```
 
+Build the app and run it on an emulator or a phone with USB debugging on. Write the SDK's place in
+`android/local.properties` first (`sdk.dir=/Users/<you>/Library/Android/sdk`), unless `ANDROID_HOME` is set:
+
+```bash
+cd android && JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradlew :app:installDebug
+```
+
+Or open `android/` in Android Studio and run `app`. The day is today's, from 07:00 to 23:00 for now, as settings
+aren't saved yet: tap a block for the run it's in, tap it again quickly for that block alone, or drag across blocks,
+then pick an activity, or Clear. Days are saved in the app's own storage, under `files/TimeBlock/Days`.
+
 Both cores' tests read `fixtures/`. After changing what's saved, write each core's fixtures again and check the other
 still reads them: `WRITE_FIXTURES=1 swift test --package-path TimeBlockPackage`, and `./gradlew :core:test
 -PwriteFixtures` in `android/`.
