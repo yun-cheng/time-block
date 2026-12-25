@@ -46,6 +46,8 @@ public struct BlockGridView: View {
     var onSelectLayer: ((Range<Int>, String) -> Void)?
     /// Shown beside the selection's label while it isn't being dragged: a button for what to do with it.
     var selectionAccessory: AnyView?
+    /// Whether a label floats over the blocks it's about; the watch says the same above the grid.
+    var showsLabel = true
 
     /// First and last block of the drag in progress.
     @State private var drag: (start: Int, end: Int)?
@@ -164,6 +166,7 @@ public struct BlockGridView: View {
                         Color.clear
                             .contentShape(Rectangle())
                             .gesture(paintGesture(size: proxy.size))
+                            #if !os(watchOS)
                             .contextMenu {
                                 if let onClear, let pointed, let target = snapshot.clearable(
                                     at: pointed, selection: selection, selectedLayer: selectedLayer, card: pointedLayer) {
@@ -184,7 +187,8 @@ public struct BlockGridView: View {
                                     isOverHandle = false
                                 }
                             }
-                        if let range = labeled {
+                            #endif
+                        if showsLabel, let range = labeled {
                             HStack(spacing: 6) {
                                 BlockInfo(
                                     snapshot: snapshot, theme: theme, range: range, layer: labeledLayer,
@@ -442,7 +446,7 @@ public struct BlockGridView: View {
     /// Room around a fixed-size grid for what reaches past the blocks, like the current block's ring.
     private var margin: CGFloat { blockSize.map { $0 * 0.4 } ?? 0 }
 
-    private func layout(size: CGSize) -> GridLayout {
+    func layout(size: CGSize) -> GridLayout {
         GridLayout(
             size: size, rows: resolvedRows, offset: snapshot.status.schedule.gridOffset, labelWidth: labelWidth,
             blocksPerGroup: snapshot.grid.blocksPerGroup, rowsAfterGaps: rowsAfterGaps, hasHeader: hasMinuteLabels,

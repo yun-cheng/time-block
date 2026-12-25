@@ -14,11 +14,24 @@ struct PulsingRing: View {
     static let halfPeriod: CFTimeInterval = .pi / 4
 
     var body: some View {
+        #if os(watchOS)
+        // There are no layers to animate on the watch, so SwiftUI does it, on this one small view.
+        RoundedRectangle(cornerRadius: cornerRadius)
+            .strokeBorder(color, lineWidth: lineWidth)
+            .phaseAnimator(isPaused ? [1] : [1, Double(Self.dimmest)]) { ring, opacity in
+                ring.opacity(opacity)
+            } animation: { _ in
+                .easeInOut(duration: Self.halfPeriod)
+            }
+            .allowsHitTesting(false)
+        #else
         RingLayer(cornerRadius: cornerRadius, lineWidth: lineWidth, color: color, isPaused: isPaused)
             .allowsHitTesting(false)
+        #endif
     }
 }
 
+#if !os(watchOS)
 /// The layer itself, stroked along the middle of its bounds, which are as big as the ring and its line.
 private struct RingLayer {
     let cornerRadius: CGFloat
@@ -146,4 +159,5 @@ extension RingLayer: UIViewRepresentable {
         }
     }
 }
+#endif
 #endif

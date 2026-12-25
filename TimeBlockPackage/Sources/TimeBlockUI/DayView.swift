@@ -144,6 +144,8 @@ public struct DayControls {
     }
 }
 
+// The watch has a day of its own (see `WatchDayView`).
+#if !os(watchOS)
 /// The main app's day screen. Unlike widgets, it can animate, each moving part on its own clock, so the rest stays
 /// still between the times it's given.
 public struct DayView: View {
@@ -567,3 +569,4 @@ private struct DayFrame: ViewModifier {
             }
     }
 }
+#endif

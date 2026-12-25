@@ -78,6 +78,8 @@ public struct CategoryChip: View {
     }
 }
 
+// The watch picks from a list (see `WatchActivityList`).
+#if !os(watchOS)
 /// Picks what to log: a search field over every category in the track, and under it a list of Starred and the groups
 /// beside the chips. The chips are the starred categories (then Clear), or every category in the group picked,
 /// starred or not; while typing they're the matches from every group. Return takes the best match. Right-clicking a
@@ -305,6 +307,7 @@ public struct CategoryPalette: View {
         #endif
     }
 }
+#endif
 
 /// Lays views out left to right, wrapping onto new lines.
 public struct FlowLayout: Layout {
