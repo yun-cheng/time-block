@@ -32,6 +32,15 @@ struct ViewIntent: WidgetConfigurationIntent {
 struct DayEntry: TimelineEntry {
     let date: Date
     let snapshot: DaySnapshot
+
+    /// How much it's worth showing in a Smart Stack: the most once it's time for bed, then while an activity is being
+    /// timed, and hardly before waking.
+    var relevance: TimelineEntryRelevance? {
+        let score: Float = if snapshot.mood > .windDown { 100 } else if snapshot.mood == .windDown { 80 }
+            else if snapshot.sessions.contains(where: { $0.end >= date }) { 50 }
+            else if snapshot.status.currentIndex == nil { 1 } else { 20 }
+        return TimelineEntryRelevance(score: score, duration: TimeInterval(Schedule.blockMinutes * 60))
+    }
 }
 
 struct DayProvider: AppIntentTimelineProvider {

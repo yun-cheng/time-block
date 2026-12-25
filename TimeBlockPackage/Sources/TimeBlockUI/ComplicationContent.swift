@@ -43,10 +43,13 @@ public struct ComplicationContent: View {
                     .lineLimit(2)
                     .minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
-                NowChip(snapshot: snapshot, theme: theme)
-                    .labelStyle(.titleOnly)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                // There's no block to name before waking.
+                if snapshot.currentCell != nil {
+                    NowChip(snapshot: snapshot, theme: theme)
+                        .labelStyle(.titleOnly)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
             }
             .frame(width: 58, alignment: .leading)
             BlockGridView(snapshot: snapshot, theme: theme, rows: BlockGridView.rows(around: snapshot, count: 5), showsHourLabels: false)
