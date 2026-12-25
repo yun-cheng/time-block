@@ -14,6 +14,7 @@ final class AppModel {
             let scheduleChanged = settings.schedule(on: dayLog.day) != oldValue.schedule(on: dayLog.day)
             // Block indexes count from wake time, so a selection would point at other times.
             if scheduleChanged && shownDay >= dayLog.day { selection = nil }
+            let day = dayLog.day
             loadDayIfNeeded()
             // A shift that's there already is over, so changing the schedule later doesn't start it again.
             settings.endSleepShiftIfDone(on: dayLog.day)
@@ -21,7 +22,8 @@ final class AppModel {
             // Templates are clock times: moving the wake time moves their blocks too. Whether one notifies moves none,
             // and laying them out again would bring back blocks of it cleared, and take away undo.
             if Self.layouts(of: settings.templates) != Self.layouts(of: oldValue.templates) || scheduleChanged {
-                replan()
+                // A later wake time can put you back on the day before, which was lived on the old one and keeps it.
+                replan(today: dayLog.day >= day)
             }
             planReminders()
             WidgetCenter.shared.reloadAllTimelines()
@@ -63,6 +65,7 @@ final class AppModel {
         didSet {
             guard timers != oldValue else { return }
             TimerStore.save(timers)
+            planReminders()
             WidgetCenter.shared.reloadAllTimelines()
         }
     }
@@ -113,6 +116,7 @@ final class AppModel {
             MainActor.assumeIsolated {
                 self?.now = Date()
                 self?.loadDayIfNeeded()
+                if self?.hasMoreReminders == true { self?.planReminders() }
             }
         }
         timer.tolerance = 0.5
@@ -316,7 +320,7 @@ final class AppModel {
         let timer = LiveTimer(
             categoryID: categoryID, countdown: countdownMinutes.map { TimeInterval($0 * 60) }, startedAt: now)
         timers.append(timer)
-        alarms.set(for: timer, name: name(of: categoryID), at: now)
+        alarms.set(for: timer, name: name(of: categoryID))
     }
 
     /// Stops a timer, logging what it ran.
@@ -335,14 +339,22 @@ final class AppModel {
     }
 
     /// Sets the notifications today and tomorrow have coming, in place of the ones set before. Tomorrow's are set
-    /// ahead, for a day the app doesn't run, as an iPhone's that sleeps in the background.
+    /// ahead, for a day the app doesn't run, as an iPhone's that sleeps in the background. Past as many as can wait
+    /// beside the timers' alarms, the later ones are set as the first of them come.
     private func planReminders() {
         let tomorrow = DayID.adding(1, to: dayLog.day).map { day in
             otherLog.flatMap { $0.day == day ? $0 : nil } ?? load(day)
         }
         let days = [dayLog] + (tomorrow.map { [$0] } ?? [])
-        alarms.plan(days.flatMap { settings.reminders(for: $0, after: Date()) })
+        let date = Date()
+        let reminders = days.flatMap { settings.reminders(for: $0, after: date) }
+        let soonest = Reminder.soonest(reminders, leavingRoomFor: timers.count { $0.zeroDate.map { $0 > date } ?? false })
+        hasMoreReminders = soonest.count < reminders.count
+        alarms.plan(soonest)
     }
+
+    /// Whether there were more reminders than could be set.
+    @ObservationIgnored private var hasMoreReminders = false
 
     /// Logs a stretch a timer ran on each day it ran on, unless it was too short to mean it.
     private func record(_ session: TimerSession, as name: String) {
@@ -465,12 +477,14 @@ final class AppModel {
         let day = settings.dayID(for: date)
         guard day != dayLog.day else { return }
         now = date
+        // Back on the day before, as when flying west or waking later, that day keeps the schedule it was lived on.
+        let isBack = day < dayLog.day
         dayLog = store.load(day: day, wakeMinute: settings.schedule(on: day).wakeMinute)
         if otherLog == nil { selection = nil }
         // The day you went ahead to has come.
         if otherLog?.day == day { otherLog = nil }
         planDayIfNeeded()
-        keepTodaysSchedule()
+        if !isBack { keepTodaysSchedule() }
         settings.endSleepShiftIfDone(on: day)
     }
 
@@ -498,15 +512,17 @@ final class AppModel {
         }
     }
 
-    /// Lays changed templates out again over the blocks still to come, today's and those of the days ahead already
+    /// Lays changed templates out again over the blocks still to come, `today`'s and those of the days ahead already
     /// planned; what's already happened stays. Edits from before can't be undone after it: putting their logs back
     /// would take the new plan away too.
-    private func replan() {
+    private func replan(today: Bool) {
         undoManager?.removeAllActions(withTarget: self)
-        dayLog.plan(
-            settings.templates, from: snapshot.status.currentIndex.map { $0 + 1 } ?? 0, schedule: schedule,
-            categories: settings.categories)
-        save()
+        if today {
+            dayLog.plan(
+                settings.templates, from: snapshot.status.currentIndex.map { $0 + 1 } ?? 0, schedule: schedule,
+                categories: settings.categories)
+            save()
+        }
         for day in store.savedDays() where day > dayLog.day {
             var log = store.load(day: day, wakeMinute: settings.schedule(on: day).wakeMinute)
             guard log.isPlanned else { continue }
