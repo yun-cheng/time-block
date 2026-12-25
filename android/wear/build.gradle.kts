@@ -49,6 +49,8 @@ dependencies {
     // The system's voice and keyboard input, and the dimmed screen.
     implementation("androidx.wear:wear-input:1.2.0")
     implementation("androidx.wear:wear:1.3.0")
+    // It brings one too old for asking leave to notify, which lint won't let into a release.
+    implementation("androidx.fragment:fragment:1.8.9")
 
     implementation("androidx.wear.tiles:tiles:1.5.0")
     implementation("androidx.wear.protolayout:protolayout:1.3.0")
