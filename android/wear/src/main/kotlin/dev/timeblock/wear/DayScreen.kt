@@ -57,6 +57,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.wear.compose.foundation.requestFocusOnHierarchyActive
 import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
 import androidx.wear.compose.foundation.rotary.rotaryScrollable
@@ -93,9 +95,14 @@ fun DayScreen(model: DayModel, isAmbient: Boolean = false) {
     CompositionLocalProvider(LocalIsAmbient provides isAmbient) {
         val snapshot = model.snapshot
         val theme = MoodTheme(snapshot.mood, isDark = true)
-        // Under it, so the day keeps its place.
         Day(model, snapshot, theme)
-        if (isAmbient) AmbientDay(model.todaySnapshot)
+        if (isAmbient) {
+            // In a window over any page open, which stays as it was for when the wrist comes up again.
+            Dialog(
+                onDismissRequest = {},
+                DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+            ) { AmbientDay(model.todaySnapshot) }
+        }
     }
 }
 
@@ -103,8 +110,8 @@ fun DayScreen(model: DayModel, isAmbient: Boolean = false) {
 private fun Day(model: DayModel, snapshot: DaySnapshot, theme: MoodTheme) {
     val scroll = rememberScrollState()
     val focus = remember { FocusRequester() }
-    val time = horrorClock(snapshot.mood)
     var screen by remember { mutableStateOf<Screen?>(null) }
+    val time = horrorClock(snapshot.mood, isCovered = screen != null || model.selection != null)
 
     BoxWithConstraints(
         Modifier

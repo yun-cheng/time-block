@@ -30,15 +30,16 @@ internal fun noise(a: Int, b: Int = 0): Double {
 
 /**
  * The clock the late night's looks move by, in seconds, at 15 fps. Read it only while drawing. It stays at 0, a still
- * frame, before it's that late, while the watch is dimmed, and with animations off in the system.
+ * frame, before it's that late, under a page, while the watch is dimmed, and with the system's animations off.
  */
 @Composable
-internal fun horrorClock(mood: Mood): State<Double> {
+internal fun horrorClock(mood: Mood, isCovered: Boolean): State<Double> {
     val context = LocalContext.current
-    val isStill = remember(context) {
+    val isOff = remember(context) {
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     }
-    if (isStill || LocalIsAmbient.current || mood < Mood.DREAD) return remember { mutableDoubleStateOf(0.0) }
+    val isStill = isOff || isCovered || LocalIsAmbient.current || mood < Mood.DREAD
+    if (isStill) return remember { mutableDoubleStateOf(0.0) }
     return produceState(0.0) {
         while (true) {
             withFrameNanos { value = it / 1e9 % 10_000 }

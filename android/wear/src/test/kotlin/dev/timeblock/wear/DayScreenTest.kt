@@ -18,6 +18,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
@@ -42,6 +44,10 @@ import dev.timeblock.core.Template
 import dev.timeblock.shared.DayModel
 import dev.timeblock.shared.DayStore
 import dev.timeblock.shared.Tool
+import java.io.File
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -55,10 +61,6 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.ZoneId
 
 /** Drives the watch's screens at the size of a round watch. Set WIDGET_RENDERS to a folder to keep pictures of them. */
 @RunWith(RobolectricTestRunner::class)
@@ -358,14 +360,17 @@ class DayScreenTest {
         val model = DayModel(application)
         compose.setContent { DayScreen(model, isAmbient) }
         select(model, Span(0, 12))
+        press("More")
         compose.runOnUiThread { isAmbient = true }
         compose.waitForIdle()
         save("ambient")
-        compose.onAllNodes(hasContentDescription("Log")).fetchSemanticsNodes().let { assertTrue(it.isEmpty()) }
-        // The blocks up close come back with the wrist.
+        val front = compose.onAllNodes(isRoot()).onLast()
+        front.assert(hasAnyDescendant(hasText(counterText(model.todaySnapshot))))
+        front.assert(!hasAnyDescendant(hasText("Undo")))
+        // The page open comes back with the wrist.
         compose.runOnUiThread { isAmbient = false }
         compose.waitForIdle()
-        assertTrue(compose.onAllNodes(hasContentDescription("Log")).fetchSemanticsNodes().isNotEmpty())
+        compose.onAllNodes(isRoot()).onLast().assert(hasAnyDescendant(hasText("Undo")))
     }
 
     @Test
@@ -411,7 +416,8 @@ class DayScreenTest {
     @Test
     fun fillsTheTileAndComplication() {
         // Before waking, midday, the last block, bedtime itself and well past it.
-        val counts = mapOf(6 * 60 to "192", 13 * 60 to "120", 22 * 60 + 59 to "1", 23 * 60 to "−1", 24 * 60 + 12 to "−15")
+        val counts = mapOf(
+            6 * 60 to "192", 13 * 60 to "120", 22 * 60 + 59 to "1", 23 * 60 to "−1", 24 * 60 + 12 to "−15")
         for ((minute, count) in counts) {
             val snapshot = SampleDay.snapshot(Schedule.standard, minute)
             assertEquals(count, counterText(snapshot))

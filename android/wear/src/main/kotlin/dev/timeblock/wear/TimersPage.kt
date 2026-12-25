@@ -39,9 +39,9 @@ import dev.timeblock.core.LiveTimer
 import dev.timeblock.shared.DayModel
 import dev.timeblock.shared.MoodTheme
 import dev.timeblock.shared.symbolIcon
-import kotlinx.coroutines.delay
 import java.time.Instant
 import kotlin.math.abs
+import kotlinx.coroutines.delay
 
 /** Asks to show notifications, on the versions of Android that need asking. */
 @Composable
@@ -65,10 +65,11 @@ fun TimersPage(model: DayModel, theme: MoodTheme) {
     var deleting by remember { mutableStateOf<LiveTimer?>(null) }
     var pressed by remember { mutableStateOf<Int?>(null) }
     val askToNotify = rememberNotificationRequest()
-    LaunchedEffect(Unit) {
-        // Each time it opens, a countdown starts at the default.
-        if (model.countdownMinutes != null) model.countdownMinutes = length
-        while (true) {
+    // Each time it opens, a countdown starts at the default.
+    LaunchedEffect(Unit) { if (model.countdownMinutes != null) model.countdownMinutes = length }
+    val isAmbient = LocalIsAmbient.current
+    LaunchedEffect(isAmbient) {
+        while (!isAmbient) {
             now = Instant.now()
             delay(1000 - System.currentTimeMillis() % 1000)
         }
@@ -190,7 +191,7 @@ private fun TimerRow(model: DayModel, timer: LiveTimer, now: Instant, theme: Moo
                 overflow = TextOverflow.Ellipsis)
             Text(
                 clock(remaining ?: timer.elapsed(now)), fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1,
-                color = if (remaining != null && remaining < 0) theme.overtimeBlock else theme.text)
+                color = if (remaining != null && remaining < 0) theme.accent else theme.text)
         }
         RoundButton(Icons.Rounded.Delete, "Delete the $name timer", theme, onClick = delete)
         RoundButton(Icons.Rounded.Stop, "Stop the $name timer", theme, fill = 0.28f) { model.stopTimer(timer.id) }

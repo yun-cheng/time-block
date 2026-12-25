@@ -41,13 +41,13 @@ import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.Text
 import dev.timeblock.shared.MoodTheme
 
-/** Whether the watch is dimmed on the wrist: pages step aside for the day, and nothing moves. */
+/** Whether the watch is dimmed on the wrist, when nothing moves. */
 val LocalIsAmbient = compositionLocalOf { false }
 
-/** A screen over the one before it, swiped away to go back. It keeps its place while the watch is dimmed. */
+/** A screen over the one before it, swiped away to go back. */
 @Composable
 fun Page(isShown: Boolean, theme: MoodTheme, onDismiss: () -> Unit, content: @Composable () -> Unit) {
-    Dialog(visible = isShown && !LocalIsAmbient.current, onDismissRequest = onDismiss) {
+    Dialog(visible = isShown, onDismissRequest = onDismiss) {
         Box(
             Modifier
                 .fillMaxSize()

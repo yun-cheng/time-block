@@ -19,6 +19,7 @@ import dev.timeblock.core.Schedule
 import dev.timeblock.core.SleepShift
 import dev.timeblock.shared.DayModel
 import dev.timeblock.shared.MoodTheme
+import dev.timeblock.shared.hexColor
 import dev.timeblock.shared.isShiftLate
 import dev.timeblock.shared.shiftDateText
 import dev.timeblock.shared.shiftPreview
@@ -157,7 +158,7 @@ private fun ShiftEditor(model: DayModel, theme: MoodTheme, close: () -> Unit) {
                 showsCalendar = true
             }
         }
-        item { Caption(shiftPreview(shift, target, today), theme, if (isLate) theme.overtimeBlock else theme.text) }
+        item { Caption(shiftPreview(shift, target, today), theme, if (isLate) hexColor(0xFF6B6B) else theme.text) }
         item {
             RowButton(
                 if (current != null) "Save" else "Start Shift", theme, Icons.Rounded.Check, isPicked = true,
