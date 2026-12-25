@@ -18,9 +18,12 @@
             android:name="com.google.android.wearable.standalone"
             android:value="true" />
 
+        <!-- One at a time: opened from the tile over the launcher's, a second would keep a day of its own, and going back
+             to the first would save over it. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:taskAffinity="">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
