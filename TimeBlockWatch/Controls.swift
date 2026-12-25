@@ -122,7 +122,7 @@ struct WheelsRow: View {
 
     var body: some View {
         NavigationLink {
-            Screen(row: self, value: minutes)
+            Screen(row: self)
         } label: {
             ValueLabel(title, value: isTime ? Schedule.clockText(minutes) : CountdownLength.text(minutes))
         }
@@ -130,13 +130,22 @@ struct WheelsRow: View {
 
     private struct Screen: View {
         let row: WheelsRow
-        @State var value: Int
+        /// What they opened on. Left at that they change nothing, though it may have changed since, as a sleep shift's
+        /// times do overnight.
+        @State private var opened: Int
+        @State private var value: Int
+
+        init(row: WheelsRow) {
+            self.row = row
+            _opened = State(initialValue: row.minutes)
+            _value = State(initialValue: row.minutes)
+        }
 
         var body: some View {
             Wheels(minutes: $value, range: row.range, isTime: row.isTime)
                 .navigationTitle(row.title)
                 .onDisappear {
-                    if value != row.minutes { row.minutes = value }
+                    if value != opened { row.minutes = value }
                 }
         }
     }
