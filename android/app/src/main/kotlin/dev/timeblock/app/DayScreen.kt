@@ -73,6 +73,9 @@ import dev.timeblock.core.Track
 import dev.timeblock.shared.DayModel
 import dev.timeblock.shared.MoodCopy
 import dev.timeblock.shared.MoodTheme
+import dev.timeblock.shared.animationClock
+import dev.timeblock.shared.moodBackground
+import dev.timeblock.shared.reducesMotion
 
 /** How wide the window must be for the settings to go beside the day rather than in a sheet over it. */
 private val roomForSettings = 720.dp
@@ -102,7 +105,10 @@ fun DayScreen(model: DayModel, isDark: Boolean) {
             val hasRoom = maxWidth >= roomForSettings
             val isBeside = hasRoom && showsSettings
             val panelWidth = (maxWidth * 0.3f).coerceIn(320.dp, 360.dp)
-            MoodBackground(theme, time, Modifier.fillMaxSize())
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .moodBackground(theme, time))
             Row {
                 val sides = if (isBeside) WindowInsetsSides.Start else WindowInsetsSides.Horizontal
                 DayPane(
@@ -167,7 +173,7 @@ private fun colorScheme(theme: MoodTheme, isDark: Boolean) =
 private fun KeepShownDay(model: DayModel) {
     // Empty for today, so another day's opening shows its own today.
     var shown by rememberSaveable { mutableStateOf("") }
-    remember { if (shown.isNotEmpty() && shown != model.shownDay) model.show(shown) }
+    remember { model.apply { if (shown.isNotEmpty() && shown != shownDay) show(shown) } }
     val day = if (model.isShowingToday) "" else model.shownDay
     LaunchedEffect(day) { shown = day }
 }

@@ -61,6 +61,7 @@ import dev.timeblock.core.Target
 import dev.timeblock.shared.DayModel
 import dev.timeblock.shared.GridLayout
 import dev.timeblock.shared.MoodTheme
+import dev.timeblock.shared.reducesMotion
 import dev.timeblock.shared.symbolIcon
 import kotlin.math.abs
 import kotlin.math.max

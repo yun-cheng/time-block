@@ -40,6 +40,7 @@ import androidx.wear.compose.material3.Dialog
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.Text
 import dev.timeblock.shared.MoodTheme
+import dev.timeblock.shared.moodBackground
 
 /** Whether the watch is dimmed on the wrist, when nothing moves. */
 val LocalIsAmbient = compositionLocalOf { false }

@@ -1,7 +1,6 @@
-package dev.timeblock.app
+package dev.timeblock.shared
 
 import android.provider.Settings
-import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableDoubleStateOf
@@ -9,6 +8,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -16,7 +16,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import dev.timeblock.core.Mood
-import dev.timeblock.shared.MoodTheme
 import kotlinx.coroutines.delay
 
 /** Stable pseudo-random value from 0 up to 1, so horror effects land on the same blocks every time, and on the same
@@ -53,29 +52,27 @@ fun animationClock(isOn: Boolean): State<Double> {
     }
 }
 
-/** Gradient, then a closing vignette, scanlines and flicker as the night gets later. */
-@Composable
-fun MoodBackground(theme: MoodTheme, time: State<Double>, modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val mood = theme.mood
-        drawRect(Brush.verticalGradient(listOf(theme.backgroundTop, theme.backgroundBottom)))
-        if (mood >= Mood.UNEASY) {
-            drawRect(
-                Brush.radialGradient(
-                    listOf(Color.Transparent, Color.Black.copy(alpha = if (mood == Mood.UNEASY) 0.45f else 0.75f)),
-                    radius = maxOf(size.width, size.height, 1f) * 0.75f))
+/** The mood's colors behind everything: a gradient, then a closing vignette, scanlines and, with [time], a flicker as
+ *  the night gets later. */
+fun Modifier.moodBackground(theme: MoodTheme, time: State<Double>? = null): Modifier = drawBehind {
+    val mood = theme.mood
+    drawRect(Brush.verticalGradient(listOf(theme.backgroundTop, theme.backgroundBottom)))
+    if (mood >= Mood.UNEASY) {
+        drawRect(
+            Brush.radialGradient(
+                listOf(Color.Transparent, Color.Black.copy(alpha = if (mood == Mood.UNEASY) 0.45f else 0.75f)),
+                radius = maxOf(size.width, size.height, 1f) * 0.75f))
+    }
+    if (mood == Mood.NIGHTMARE) {
+        val line = 1.dp.toPx()
+        var y = 0f
+        while (y < size.height) {
+            drawRect(Color.White.copy(alpha = 0.035f), Offset(0f, y), Size(size.width, line))
+            y += 3 * line
         }
-        if (mood == Mood.NIGHTMARE) {
-            val line = 1.dp.toPx()
-            var y = 0f
-            while (y < size.height) {
-                drawRect(Color.White.copy(alpha = 0.035f), Offset(0f, y), Size(size.width, line))
-                y += 3 * line
-            }
-        }
-        val now = time.value
-        if (now > 0 && mood >= Mood.DREAD && noise((now * 12).toInt(), 42) < if (mood == Mood.NIGHTMARE) 0.08 else 0.04) {
-            drawRect(Color.Black.copy(alpha = 0.35f))
-        }
+    }
+    val now = time?.value ?: 0.0
+    if (now > 0 && mood >= Mood.DREAD && noise((now * 12).toInt(), 42) < if (mood == Mood.NIGHTMARE) 0.08 else 0.04) {
+        drawRect(Color.Black.copy(alpha = 0.35f))
     }
 }
